@@ -223,6 +223,7 @@ export const fr = {
     returnQty: "Quantité",
     returnHint: "Quantité et unité refusées / retournées (par défaut : la Q Facturée et l'unité de la ligne). Refus et Retour peuvent être choisis ensemble ; chacun crée sa fiche d'anomalie.",
     saveNow: "Enregistrer",
+    priceMissingShort: "Prix manquant",
     missingPrice: "produit(s) sans prix unitaire : saisir le prix ou cocher « Non indiqué sur le bon ».",
     noDriverSignature: "Signature du livreur : —",
     receiverTitle: "Signature du réceptionnaire",

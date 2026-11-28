@@ -72,8 +72,7 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
       const noReason = named.find((l) => !l.reason);
       if (noReason) return go(noReason.key, `${named.filter((l) => !l.reason).length} ${w.reasonRequired}`);
     } else if (!d.imported) {
-      const noPrice = named.filter((l) => !l.unitPrice.trim() && !l.priceNotShown);
-      if (noPrice.length) return go(noPrice[0].key, `${noPrice.length} ${w.missingPrice}`);
+      // (prix manquant : signalé par le bandeau, non bloquant)
       const noDlc = named.filter((l) => needsDlc(l, catalog));
       if (noDlc.length) return go(noDlc[0].key, `${noDlc.length} ${w.missingDlc}`);
     }
@@ -142,6 +141,26 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
         </div>
       </section>
 
+      {/* Prévenir dès l'ouverture : produits sans prix unitaire (cliquer pour aller au produit) */}
+      {!reprise && (() => {
+        const noPrice = d.lines.filter((l) => l.productName.trim() && !l.unitPrice.trim() && !l.priceNotShown);
+        if (!noPrice.length) return null;
+        return (
+          <div className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+            <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <div>
+              <p className="font-semibold">{noPrice.length} {w.missingPrice}</p>
+              <p className="mt-1 flex flex-wrap gap-1.5">
+                {noPrice.map((l) => (
+                  <button key={l.key} type="button" className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-red-800 ring-1 ring-red-300 hover:bg-red-100"
+                    onClick={() => document.getElementById(`il-${l.key}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>{l.productName} →</button>
+                ))}
+              </p>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Produits : mêmes cartes que la fiche, avec les champs modifiables */}
       <section className="space-y-3">
         {d.lines.map((l) => {
@@ -170,7 +189,7 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
                   const hi = l.mercurialPrice ?? cp?.price ?? l.mercurialMin ?? cp?.priceMin ?? null;
                   const eur = (v: number) => `${v.toFixed(2).replace(".", ",")} €`;
                   return <span className="mb-0.5 flex flex-wrap items-baseline justify-between gap-x-1 text-[11px] font-semibold uppercase tracking-wide text-stone-500">{w.unitPrice}{lo != null && <span className="font-normal normal-case tracking-normal text-brand-700">{w.mercurial} {eur(lo)}{hi != null && hi !== lo ? ` – ${eur(hi)}` : ""}</span>}</span>;
-                })()}<MoneyInput className="input py-1.5" value={l.unitPrice} disabled={!!l.priceNotShown} onChange={(e) => setLine(l.key, { unitPrice: e.target.value })} />
+                })()}<MoneyInput className={`input py-1.5 ${!reprise && !l.unitPrice.trim() && !l.priceNotShown ? "border-red-400 bg-red-50 ring-1 ring-red-300" : ""}`} value={l.unitPrice} disabled={!!l.priceNotShown} onChange={(e) => setLine(l.key, { unitPrice: e.target.value })} />
                   {/* Prix non indiqué sur le bon : prix du Mercurial repris */}
                   <label className="mt-1 flex items-center gap-1.5 text-[11px] text-stone-600">
                     <input type="checkbox" className="h-3.5 w-3.5 accent-brand-600" checked={!!l.priceNotShown} onChange={(e) => {
@@ -179,6 +198,7 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
                       setLine(l.key, e.target.checked ? { priceNotShown: true, unitPrice: ref != null ? String(ref).replace(".", ",") : "" } : { priceNotShown: false, unitPrice: "" });
                     }} /> {w.priceNotShown}
                   </label>
+                  {!reprise && !l.unitPrice.trim() && !l.priceNotShown && <span className="block text-[11px] font-semibold text-red-700">⚠ {w.priceMissingShort}</span>}
                 </div>
                 {!reprise && <label>{label(w.temperature)}<input className="input py-1.5" inputMode="decimal" value={l.temperature} onChange={(e) => setLine(l.key, { temperature: e.target.value })} /></label>}
                 {!reprise && <label>{label(w.dlc)}<DateField className="py-1.5" value={l.dlc} onChange={(v) => setLine(l.key, { dlc: v })} /></label>}

@@ -225,6 +225,7 @@ export const en: Dict = {
     returnQty: "Quantity",
     returnHint: "Quantity and unit refused / returned (default: invoiced quantity and line unit). Refusal and Return can both be chosen; each creates its anomaly sheet.",
     saveNow: "Save",
+    priceMissingShort: "Missing price",
     missingPrice: "product(s) without unit price: enter the price or tick “Not shown on the delivery note”.",
     noDriverSignature: "Driver signature: —",
     receiverTitle: "Receiver's signature",
