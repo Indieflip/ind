@@ -1784,6 +1784,13 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v6
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v66', '1') on conflict (key) do nothing`);
 }
 
+// Dev : % de perte seulement pour les produits pesés, une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v67'`)).rows.length) {
+  const pos = Number((await db.execute(sql`select coalesce(max(position), 0) + 1 as p from dev_fields`)).rows[0].p);
+  await db.execute(sql`insert into dev_fields (form, section, field, required, rule, message, position) values ('product', 'Compte produit', '% de perte acceptable à la pesée', false, ${"Champ affiché et modifiable seulement pour les produits pesés : unité Kg, ou catégorie Viandes / Poissons / Fruits et légumes (ex. pas pour une boisson à la pièce)."}, '', ${pos})`);
+  await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v67', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");

@@ -11,9 +11,9 @@ import { UnitSelect } from "@/components/UnitSelect";
 import { NatureSelect } from "@/components/NatureSelect";
 
 /** Compte produit : modifier (nom, unité, nature, prix, prix bloqué, actif) ou supprimer le produit */
-export function ProductEditor({ product, units, natures, fv, categories = [] }: {
+export function ProductEditor({ product, units, natures, fv, categories = [], weighedCatIds = [] }: {
   product: { id: number; name: string; unit: string; nature: string | null; categoryId: number | null; priceMin: number | null; price: number | null; priceLocked: boolean; active: boolean; lossPct: number | null };
-  units: string[]; natures: string[]; fv: boolean; categories?: { id: number; name: string }[];
+  units: string[]; natures: string[]; fv: boolean; categories?: { id: number; name: string }[]; weighedCatIds?: number[];
 }) {
   const { t } = useI18n();
   const m = t.mercurial;
@@ -59,7 +59,7 @@ export function ProductEditor({ product, units, natures, fv, categories = [] }: 
             <label><span className="label">{m.priceMax}</span><MoneyInput value={v.price} onChange={(e) => setV({ ...v, price: e.target.value })} /></label>
           </>
         )}
-        <label><span className="label">{P.lossPct}</span><div className="relative"><input className="input pr-8 text-right" inputMode="decimal" value={v.lossPct} onChange={(e) => setV({ ...v, lossPct: e.target.value })} placeholder="0" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-stone-400">%</span></div><span className="mt-0.5 block text-xs text-stone-500">{P.lossPctHint}</span></label>
+        {(v.unit.trim().toLowerCase() === "kg" || weighedCatIds.includes(Number(v.categoryId))) && <label><span className="label">{P.lossPct}</span><div className="relative"><input className="input pr-8 text-right" inputMode="decimal" value={v.lossPct} onChange={(e) => setV({ ...v, lossPct: e.target.value })} placeholder="0" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-stone-400">%</span></div><span className="mt-0.5 block text-xs text-stone-500">{P.lossPctHint}</span></label>}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={v.priceLocked} onChange={(e) => setV({ ...v, priceLocked: e.target.checked })} /> 🔒 {m.locked}</label>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3">

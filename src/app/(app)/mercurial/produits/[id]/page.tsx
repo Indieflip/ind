@@ -55,6 +55,10 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     db.selectDistinct({ nature: schema.products.nature }).from(schema.products),
   ]);
   const catOpts = await categoryOptions(locale);
+  // Produits pesés : au kg, ou catégorie viandes / poissons / fruits et légumes
+  const allCats = await db.select({ id: schema.categories.id, code: schema.categories.code }).from(schema.categories);
+  const weighedCatIds = allCats.filter((c) => ["meat", "fish", "produce"].includes(c.code)).map((c) => c.id);
+  const weighed = (product.unit ?? "").trim().toLowerCase() === "kg" || (!!product.categoryId && weighedCatIds.includes(product.categoryId));
   const natureList = [...new Set(natureRows.flatMap((x) => (x.nature ?? "").split(/,\s*/).filter(Boolean)))].sort((a, b) => a.localeCompare(b, "fr"));
   const money = (n: number | null) => (n != null ? fmtMoney(n, locale) : "—");
   const range = fv ? fvRange(fv.prices, parisMonth(new Date())) : { min: num(product.priceMin), max: num(product.price) };
@@ -124,6 +128,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             units={unitRows.map((u) => u.name)}
             natures={natureList}
             categories={catOpts}
+            weighedCatIds={weighedCatIds}
             product={{ id: product.id, name: product.name, unit: product.unit, nature: product.nature, categoryId: product.categoryId, priceMin: num(product.priceMin), price: num(product.price), priceLocked: product.priceLocked, active: product.active, lossPct: num(product.acceptableLossPct) }}
           />
         )}
@@ -157,7 +162,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             <dl>
               {info(P.range, fv ? `${range.min != null && range.max != null && range.min !== range.max ? `${money(range.min)} – ${money(range.max)}` : money(range.max ?? range.min)} · ${P.fv}` : range.min != null && range.max != null && range.min !== range.max ? `${money(range.min)} – ${money(range.max)}` : money(range.max ?? range.min))}
               {info(P.locked, locked ? `🔒 ${t.common.yes}` : t.common.no)}
-              {info(P.lossPct, num(product.acceptableLossPct) != null ? `${String(num(product.acceptableLossPct)).replace(".", ",")} %` : "—")}
+              {/* % de perte : seulement pour les produits pesés (au kg, viandes, poissons, fruits et légumes) */}
+              {weighed && info(P.lossPct, num(product.acceptableLossPct) != null ? `${String(num(product.acceptableLossPct)).replace(".", ",")} %` : "—")}
               {info(P.duplicate, product.duplicateFlag || "—")}
               {info(P.lastPrice, lastPrice ? `${money(num(lastPrice.unitPrice))} · ${fmtDate(lastPrice.deliveredAt, locale)}` : "—")}
             </dl>
