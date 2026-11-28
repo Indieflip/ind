@@ -163,7 +163,14 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
                 <label>{label(reprise ? t.returnSlip.qtyOnSlip : w.ordered)}<input className="input py-1.5" inputMode="decimal" value={l.qtyOrdered} onChange={(e) => setLine(l.key, { qtyOrdered: e.target.value })} /></label>
                 <label>{label(reprise ? t.returnSlip.qtyTaken : w.received)}<input className="input py-1.5" inputMode="decimal" value={l.qtyReceived} onChange={(e) => setLine(l.key, { qtyReceived: e.target.value })} /></label>
                 <label>{label(t.common.unit)}<UnitSelect className="input py-1.5" value={l.unit} units={units} onChange={(unit) => setLine(l.key, { unit })} /></label>
-                <div>{label(w.unitPrice)}<MoneyInput className="input py-1.5" value={l.unitPrice} disabled={!!l.priceNotShown} onChange={(e) => setLine(l.key, { unitPrice: e.target.value })} />
+                <div>{(() => {
+                  // Prix (ou tranche « min – max ») du Mercurial à côté du libellé
+                  const cp = l.productId ? catalog?.products.find((x) => x.id === l.productId) : undefined;
+                  const lo = l.mercurialMin ?? cp?.priceMin ?? l.mercurialPrice ?? cp?.price ?? null;
+                  const hi = l.mercurialPrice ?? cp?.price ?? l.mercurialMin ?? cp?.priceMin ?? null;
+                  const eur = (v: number) => `${v.toFixed(2).replace(".", ",")} €`;
+                  return <span className="mb-0.5 flex flex-wrap items-baseline justify-between gap-x-1 text-[11px] font-semibold uppercase tracking-wide text-stone-500">{w.unitPrice}{lo != null && <span className="font-normal normal-case tracking-normal text-brand-700">{w.mercurial} {eur(lo)}{hi != null && hi !== lo ? ` – ${eur(hi)}` : ""}</span>}</span>;
+                })()}<MoneyInput className="input py-1.5" value={l.unitPrice} disabled={!!l.priceNotShown} onChange={(e) => setLine(l.key, { unitPrice: e.target.value })} />
                   {/* Prix non indiqué sur le bon : prix du Mercurial repris */}
                   <label className="mt-1 flex items-center gap-1.5 text-[11px] text-stone-600">
                     <input type="checkbox" className="h-3.5 w-3.5 accent-brand-600" checked={!!l.priceNotShown} onChange={(e) => {

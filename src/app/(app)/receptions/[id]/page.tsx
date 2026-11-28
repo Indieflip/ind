@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { getDict } from "@/lib/i18n/server";
 import { can } from "@/lib/permissions";
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtPct, num, sentence } from "@/lib/format";
-import { checkPrice } from "@/lib/pricing";
+import { checkPrice, fvRange, parisMonth } from "@/lib/pricing";
 import { StatusBadge, decisionStyles } from "@/components/DecisionBadge";
 import { Icon } from "@/components/Icon";
 import { receptionNos } from "@/lib/server/queries";
@@ -81,6 +81,16 @@ export default async function ReceptionDetail({ params, searchParams }: { params
     db.select().from(schema.weighGaps).where(eq(schema.weighGaps.receptionId, rec.id)).orderBy(asc(schema.weighGaps.id)),
   ]);
   const showPrices = can.viewPrices(user.role) || can.receive(user.role);
+  const prodIds = [...new Set(lines.map((l) => l.productId).filter((x): x is number => !!x))];
+  // (fruits et légumes : tranche du mois de la livraison)
+  const prodRows = prodIds.length ? await db.select({ id: schema.products.id, price: schema.products.price, priceMin: schema.products.priceMin, fvItemId: schema.products.fvItemId }).from(schema.products).where(inArray(schema.products.id, prodIds)) : [];
+  const fvIds = prodRows.map((p) => p.fvItemId).filter((x): x is number => !!x);
+  const fvRows = new Map((fvIds.length ? await db.select({ id: schema.fvItems.id, prices: schema.fvItems.prices }).from(schema.fvItems).where(inArray(schema.fvItems.id, fvIds)) : []).map((f) => [f.id, f.prices]));
+  const mercById = new Map(prodRows.map((p) => {
+    const fv = p.fvItemId ? fvRows.get(p.fvItemId) : undefined;
+    if (fv) { const r = fvRange(fv, parisMonth(rec.deliveredAt)); return [p.id, { lo: r.min ?? r.max, hi: r.max ?? r.min }]; }
+    return [p.id, { lo: num(p.priceMin) ?? num(p.price), hi: num(p.price) ?? num(p.priceMin) }];
+  }));
   // BL manquant reçu après coup : référence et date saisies sur la fiche d'anomalie
   const lateDocs = recAnomalies.filter((x) => x.type === "missing_bl" && x.reference && !docs.some((d) => x.reference!.includes(d.number))).map((x) => {
     const ref = x.reference!.trim();
@@ -241,7 +251,13 @@ export default async function ReceptionDetail({ params, searchParams }: { params
                 {!reprise && <div><dt className="text-stone-500">{t.wizard.dlc}</dt><dd>{fmtDate(l.dlc, locale)}</dd></div>}
                 <div><dt className="text-stone-500">{t.wizard.lot}</dt><dd>{l.lot ?? "—"}</dd></div>
                 {showPrices && (
-                  <div><dt className="text-stone-500">{t.common.price}</dt><dd>{fmtMoney(l.unitPrice, locale)}{gap ? <span className={gap > 0 ? " text-red-600" : " text-emerald-600"}> {fmtPct(gap)}</span> : null}</dd></div>
+                  <div><dt className="text-stone-500">{t.common.price}{(() => {
+                    // Prix (ou tranche) du Mercurial : celui relevé à la réception, sinon le prix actuel du compte produit
+                    const cur = l.productId ? mercById.get(l.productId) : undefined;
+                    const lo = num(l.mercurialMin) ?? num(l.mercurialPrice) ?? cur?.lo ?? null;
+                    const hi = num(l.mercurialPrice) ?? cur?.hi ?? lo;
+                    return lo != null ? <span className="ml-1 text-[11px] text-brand-700">{t.wizard.mercurial} {fmtMoney(lo, locale)}{hi != null && hi !== lo ? ` – ${fmtMoney(hi, locale)}` : ""}</span> : null;
+                  })()}</dt><dd>{fmtMoney(l.unitPrice, locale)}{gap ? <span className={gap > 0 ? " text-red-600" : " text-emerald-600"}> {fmtPct(gap)}</span> : null}</dd></div>
                 )}
               </dl>
               {l.reason && <p className="mt-1 text-xs text-stone-600">{(t.reasons as Record<string, string>)[l.reason] ?? l.reason}</p>}
