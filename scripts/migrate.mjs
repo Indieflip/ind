@@ -1818,6 +1818,13 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v7
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v71', '1') on conflict (key) do nothing`);
 }
 
+// Dev > En attente : photos en accès privé (confidentialité), une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'pending_private_photos_v1'`)).rows.length) {
+  const pos = Number((await db.execute(sql`select coalesce(max(position), 0) + 1 as p from dev_items`)).rows[0].p);
+  await db.execute(sql`insert into dev_items (kind, title, detail, owner, priority, position) values ('pending', ${"Photos (BL, étiquettes, produits) en accès privé"}, ${"Confidentialité pour les restaurants qui utilisent l'appli : avec le stockage Vercel Blob, chaque photo a une adresse publique (très longue, impossible à deviner) qui s'ouvre sans connexion si le lien est transmis. À faire : stockage privé ; photos ouvertes seulement après connexion, et seulement par les comptes autorisés (droits par restaurant si plusieurs restaurants) ; reprise des photos existantes."}, 'moi', 'moyenne', ${pos})`);
+  await db.execute(sql`insert into app_settings (key, value) values ('pending_private_photos_v1', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");
