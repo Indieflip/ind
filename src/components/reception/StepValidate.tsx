@@ -118,7 +118,7 @@ export function RecapCard({ draft, catalog, onLine, title }: { draft: Draft; cat
   );
   return (
       <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-        <div className={`px-4 py-4 text-white ${reprise ? "bg-gradient-to-r from-amber-600 to-amber-500" : "bg-gradient-to-r from-brand-700 to-brand-600"}`}>
+        <div className={`px-4 py-4 text-white ${reprise ? "bg-gradient-to-r from-amber-600 to-amber-500" : "bg-gradient-to-r from-[#6b4226] to-[#8b5a3c]"}`}>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-white/75">{title ?? (reprise ? `↩ ${t.returnSlip.detail}` : w.recap)}</p>
           <p className="mt-0.5 text-xl font-bold leading-tight">{dash(draft.supplierName)}</p>
           <p className="mt-0.5 text-sm text-white/85">{fmtDateTime(draft.deliveredAt)}</p>

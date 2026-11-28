@@ -133,7 +133,7 @@ export default async function ReceptionDetail({ params, searchParams }: { params
 
       {/* Partie administrative : en-tête, documents, livraison, véhicule, traçabilité */}
       <section className="card overflow-hidden">
-        <div className={`flex flex-wrap items-start justify-between gap-4 bg-gradient-to-r ${reprise ? "from-amber-600 to-amber-500" : "from-brand-700 to-brand-600"} px-5 py-4 text-white`}>
+        <div className={`flex flex-wrap items-start justify-between gap-4 bg-gradient-to-r ${reprise ? "from-amber-600 to-amber-500" : "from-[#6b4226] to-[#8b5a3c]"} px-5 py-4 text-white`}>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-white/70">{reprise ? `↩ ${t.returnSlip.detail}` : t.receptions.detail} · {no}</p>
             <h1 className="mt-0.5 text-2xl font-bold leading-tight">{sentence(rec.supplierName)}</h1>

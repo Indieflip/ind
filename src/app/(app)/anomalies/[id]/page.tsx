@@ -200,8 +200,8 @@ export default async function AnomalySheet({ params }: { params: Promise<{ id: s
 
       {/* La carte : l'essentiel, la prochaine étape et les actions */}
       <section className="overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-sm">
-        {/* En-tête propre à la fiche d'anomalie (bandeau rouge) : ne se confond pas avec les autres fiches */}
-        <div className="flex flex-wrap items-start justify-between gap-4 bg-gradient-to-r from-rose-700 to-rose-600 px-6 py-5 text-white">
+        {/* En-tête propre à la fiche d'anomalie : rouge, vert une fois réglée (clôturée) */}
+        <div className={`flex flex-wrap items-start justify-between gap-4 bg-gradient-to-r px-6 py-5 text-white ${stageOf(a.stage) === "cloturee" ? "from-emerald-700 to-emerald-600" : "from-rose-700 to-rose-600"}`}>
           <div className="min-w-0 space-y-1">
             <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-white/80"><Icon name="alert" className="h-4 w-4" /> {s.title} · {fmtNo("anomaly", number)} - {fmtDate(a.createdAt ?? rec?.deliveredAt, locale)} <span className="ml-1 rounded-full bg-white/20 px-2 py-0.5 normal-case tracking-normal">{t.anomalies.origins[anomalyOrigin(a)]}</span></p>
             {/* Nom du fournisseur sans majuscules, police un peu plus petite ; indications entre parenthèses en plus petit */}
