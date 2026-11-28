@@ -12,6 +12,7 @@ import { MoneyInput } from "@/components/MoneyInput";
 import { UnitSelect } from "@/components/UnitSelect";
 import { ProductCombo } from "@/components/ProductCombo";
 import { Paren } from "@/components/Paren";
+import { Thumbs } from "@/components/reception/PhotoButton";
 
 export interface Item { productId: number | null; name: string; qty: string; unit: string; price: string }
 /** Bloc « autre anomalie » de la fiche (en plus du bloc constaté) */
@@ -135,13 +136,8 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
           <div><dt className="label">{t.common.supplier}</dt><dd className="font-medium">{supplier.id ? <Link href={`/mercurial/fournisseurs/${supplier.id}`} className="text-brand-700 hover:underline"><Paren text={supplier.name} /></Link> : <Paren text={supplier.name} />}</dd></div>
           <div><dt className="label">{a.blInvoice}</dt><dd className="font-medium">{document?.label || "—"}
             {/* Photo(s) du BL / de la facture prises à la réception : ouvertes en grand */}
-            {(document?.photos ?? []).length > 0 && (
-              <span className="mt-1 flex flex-wrap gap-1.5">
-                {document!.photos!.map((u, i) => (
-                  <a key={i} href={u} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-1.5 py-0.5 text-xs font-normal text-brand-700 hover:bg-stone-50">📎 {s.docPhoto}{document!.photos!.length > 1 ? ` ${i + 1}` : ""}</a>
-                ))}
-              </span>
-            )}
+            {/* Photo(s) du BL / de la facture : ouvertes dans l'appli (visionneuse) */}
+            {(document?.photos ?? []).length > 0 && <div className="mt-1.5"><p className="mb-1 text-[11px] font-normal text-stone-500">{s.photosDocs} ({document!.photos!.length})</p><Thumbs photos={document!.photos!} /></div>}
           </dd></div>
           <div>
             <dt className="label">{s.docDate}</dt>

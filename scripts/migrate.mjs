@@ -1805,6 +1805,12 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v6
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v69', '1') on conflict (key) do nothing`);
 }
 
+// Dev : photos du BL ouvertes dans l'appli, une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v70'`)).rows.length) {
+  await db.execute(sql`update dev_fields set rule = ${"Référence du document en texte simple (plus de lien) ; dessous, toutes les photos du BL / de la facture de la livraison en vignettes (« Photos du BL / de la facture (N) »), ouvertes dans l'appli (visionneuse avec ‹ ›), sans rien stocker en plus."} where form = 'anomaly' and section = 'Détail du problème' and field = 'BL / Facture'`);
+  await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v70', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");

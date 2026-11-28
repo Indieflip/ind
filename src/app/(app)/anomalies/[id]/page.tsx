@@ -47,6 +47,7 @@ export default async function AnomalySheet({ params }: { params: Promise<{ id: s
     a.createdBy ? db.query.users.findFirst({ where: eq(schema.users.id, a.createdBy), columns: { name: true } }) : undefined,
   ]);
   // Photos du BL / de la facture prises à la réception (affichées à côté de la référence du document)
+  // Photos du BL / de la facture de la livraison : toutes regroupées sous la référence du document, ouvertes dans l'appli
   const blPhotos = rec ? await db.select({ url: schema.receptionPhotos.url }).from(schema.receptionPhotos).where(and(eq(schema.receptionPhotos.receptionId, rec.id), eq(schema.receptionPhotos.kind, "bl"))) : [];
   // N° de fiche (FA…) : par année de création
   const number = anoNums.get(a.id)?.n ?? a.number ?? null;
