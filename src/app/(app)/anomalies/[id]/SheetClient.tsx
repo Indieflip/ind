@@ -140,7 +140,7 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
           </div>
         </dl>
       )}
-      {v.blocks.length > 0 && <p className="flex items-center justify-between text-sm font-bold text-stone-700"><span>{s.blockMain} · {v.problemType}</span><span className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-semibold text-cyan-800">{s.blockFound}</span></p>}
+      {v.blocks.length > 0 && <p className="flex items-center justify-between text-sm font-bold text-stone-700"><span>{v.problemType}</span><span className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-semibold text-cyan-800">{s.blockFound}</span></p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <span className="label flex items-center justify-between">{s.problemType}{editable && <button type="button" className="text-xs font-normal text-brand-700 underline" onClick={() => setManaging((m) => !m)}>{managing ? t.common.close : `⚙ ${s.manageTypes}`}</button>}</span>
@@ -199,7 +199,7 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
       {v.blocks.map((b, bi) => (
         <div key={bi} className="space-y-3 rounded-xl border border-orange-300 bg-orange-50/50 p-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-bold text-stone-700">{s.block} {bi + 2} · {b.problemType || "—"}</p>
+            <p className="text-sm font-bold text-stone-700">{b.problemType || "—"}</p>
             <span className="flex items-center gap-1">
               <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">{s.blockAdded}</span>
               {editable && <button type="button" className="btn-ghost p-1 text-stone-400 hover:text-red-600" aria-label={t.common.delete} onClick={() => { setV({ ...v, blocks: v.blocks.filter((_, j) => j !== bi) }); setSaved(false); }}><Icon name="trash" className="h-4 w-4" /></button>}
