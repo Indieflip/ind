@@ -224,6 +224,26 @@ export function MercurialTable({ rows, suppliers, units, natures, editable }: {
   );
   const base = useMemo(() => rows.filter((r) => (showInactive || r.active) && (!lockedOnly || r.priceLocked)), [rows, showInactive, lockedOnly]);
   const tb = useTable(base, cols, { pageSize: 1000 });
+  // Sélection de plusieurs produits : nature et / ou unité mises à jour en une fois
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [bulkNature, setBulkNature] = useState("");
+  const [bulkUnit, setBulkUnit] = useState("");
+  const [bulkKey, setBulkKey] = useState(0);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const toggle = (id: number) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const allShown = tb.pageRows.length > 0 && tb.pageRows.every((r) => sel.has(r.id));
+  const applyBulk = async () => {
+    if (!bulkNature.trim() && !bulkUnit.trim()) return;
+    setBulkBusy(true);
+    let refused = 0;
+    for (const id of sel) {
+      const res = await updateMercurialRowAction(id, { ...(bulkNature.trim() ? { nature: bulkNature } : {}), ...(bulkUnit.trim() ? { unit: bulkUnit } : {}) });
+      if (res && "error" in res) refused++;
+    }
+    setBulkBusy(false);
+    setSel(new Set()); setBulkNature(""); setBulkUnit(""); setBulkKey((k) => k + 1);
+    if (refused) await appAlert(`${refused} ${m.bulkRefused}`);
+  };
   const labels: Record<string, [string, "right" | undefined]> = {
     id: ["N°", "right"], supplier: [t.common.supplier, undefined], nature: [m.nature, undefined], name: [m.products, undefined], unit: [t.common.unit, undefined],
     priceMin: [m.priceMin, "right"], price: [m.priceMax, "right"], updated: [m.updated, undefined], dup: [m.duplicate, undefined], created: [m.createdCol, undefined],
@@ -239,18 +259,30 @@ export function MercurialTable({ rows, suppliers, units, natures, editable }: {
         </label>
         <span className="text-stone-500">{tb.filtered.length} {m.count}{editable && ` · ${m.priceTraced}`}</span>
       </div>
+      {editable && sel.size > 0 && (
+        <div className="mb-2 flex flex-wrap items-end gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm">
+          <p className="w-full font-semibold text-brand-800 sm:w-auto sm:self-center"><strong>{sel.size}</strong> {m.bulkSelected}</p>
+          <div className="min-w-[12rem] flex-1"><span className="label">{m.nature}</span><NatureSelect key={`n-${bulkKey}`} value="" options={natures} onChange={setBulkNature} /></div>
+          <label className="w-36"><span className="label">{t.common.unit}</span><UnitSelect key={`u-${bulkKey}`} className="input" value={bulkUnit} units={["", ...units]} onChange={setBulkUnit} /></label>
+          <button type="button" className="btn-primary" disabled={bulkBusy || (!bulkNature.trim() && !bulkUnit.trim())} onClick={applyBulk}><Icon name="check" className="h-4 w-4" /> {bulkBusy ? t.common.loading : m.bulkApply}</button>
+          <button type="button" className="btn-ghost" onClick={() => setSel(new Set())}>{t.common.cancel}</button>
+        </div>
+      )}
       <div className="card overflow-hidden">
         <div className="max-h-[75vh] overflow-y-auto">
           <table className="table">
             <colgroup>
+              {editable && <col className="w-8" />}
               <col className="w-[15%]" /><col className="w-[12%]" /><col /><col className="w-[8%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[7%]" /><col className="w-[8%]" /><col className="w-[9%]" />
             </colgroup>
             <thead className="sticky top-0 z-10">
               <tr>
+                {editable && <th className="w-8"><input type="checkbox" className="h-4 w-4 accent-brand-600" aria-label={m.bulkAll} checked={allShown} onChange={() => setSel(allShown ? new Set() : new Set(tb.pageRows.map((r) => r.id)))} /></th>}
                 {cols.map((c) => <SortTh key={c.key} label={labels[c.key][0]} align={labels[c.key][1]} active={tb.sort?.key === c.key} dir={tb.sort?.dir} onClick={() => tb.toggleSort(c.key)} />)}
                 <th />
               </tr>
               <tr>
+                {editable && <th className="bg-white" />}
                 {cols.map((c) => (
                   <th key={c.key} className="bg-white py-1.5">
                     {c.date
@@ -262,7 +294,8 @@ export function MercurialTable({ rows, suppliers, units, natures, editable }: {
               </tr>
             </thead>
             <tbody>
-              {tb.pageRows.map((r) => <MercurialRow key={r.id} r={r} dup={dupLabel(r)} suppliers={suppliers} units={units} natures={natures} editable={editable} />)}
+              {tb.pageRows.map((r) => <MercurialRow key={r.id} r={r} dup={dupLabel(r)} suppliers={suppliers} units={units} natures={natures} editable={editable}
+                selectCell={editable ? <td className="w-8"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={r.name} /></td> : null} />)}
             </tbody>
           </table>
         </div>
@@ -272,7 +305,7 @@ export function MercurialTable({ rows, suppliers, units, natures, editable }: {
   );
 }
 
-function MercurialRow({ r, dup = "", suppliers, units, natures, editable }: { r: Row; dup?: string; suppliers: Opt[]; units: string[]; natures: string[]; editable: boolean }) {
+function MercurialRow({ r, dup = "", suppliers, units, natures, editable, selectCell = null }: { r: Row; dup?: string; suppliers: Opt[]; units: string[]; natures: string[]; editable: boolean; selectCell?: React.ReactNode }) {
   const { t, locale } = useI18n();
   const m = t.mercurial;
   const [edit, setEdit] = useState(false);
@@ -289,6 +322,7 @@ function MercurialRow({ r, dup = "", suppliers, units, natures, editable }: { r:
   if (!edit) {
     return (
       <tr className={r.active ? "" : "opacity-50"}>
+        {selectCell}
         <td className="text-stone-600"><Link href={`/mercurial/fournisseurs/${r.supplierId}`} className="hover:text-brand-700 hover:underline">{sentence(r.supplier)}</Link></td>
         <td className="text-stone-600">{r.fv ? <span className="badge bg-lime-100 text-lime-800">{r.nature ?? m.fvTag}</span> : r.nature ?? ""}</td>
         <td className="font-medium">
@@ -324,6 +358,7 @@ function MercurialRow({ r, dup = "", suppliers, units, natures, editable }: { r:
   }
   return (
     <tr className="bg-brand-50/40 align-top">
+      {selectCell}
       <td>
         <select className="input py-1.5" defaultValue={r.supplierId} onChange={(e) => save({ supplierId: Number(e.target.value) })}>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

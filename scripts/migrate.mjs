@@ -1791,6 +1791,13 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v6
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v67', '1') on conflict (key) do nothing`);
 }
 
+// Dev : sélection de plusieurs produits (nature / unité), une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v68'`)).rows.length) {
+  const pos = Number((await db.execute(sql`select coalesce(max(position), 0) + 1 as p from dev_fields`)).rows[0].p);
+  await db.execute(sql`insert into dev_fields (form, section, field, required, rule, message, position) values ('product', 'Liste des produits', 'Sélection multiple', false, ${"Compte fournisseur et Mercurial : cases à cocher sur la liste des produits (et « tout sélectionner ») ; nature et / ou unité appliquées en une fois aux produits cochés (une modification qui créerait un doublon chez le fournisseur est refusée et signalée)."}, '', ${pos})`);
+  await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v68', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");
