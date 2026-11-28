@@ -857,6 +857,7 @@ export const fr = {
     blockFound: "Constaté",
     blockAdded: "Ajouté",
     addBlock: "Ajouter un bloc (autre anomalie)",
+    docPhoto: "Photo",
     manageTypes: "Gérer les types",
     addType: "Ajouter un type",
     productLinked: "Produit",

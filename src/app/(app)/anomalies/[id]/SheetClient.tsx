@@ -23,7 +23,7 @@ interface Values {
   creditAmount: string; claimedAmount: string; stage: string; resolution: string; mode: string; creditNumber: string; creditDate: string; creditKind: string; docDate: string; waitingFor: string;
 }
 
-export function AnomalySheetForm({ id, initial, editable, informative, types, products, assistant = [], showAssistant = true, units = [], supplier, document, missingBlType }: { supplier?: { id: number | null; name: string }; document?: { label: string; href: string | null } | null; missingBlType?: string; units?: string[]; id: number; initial: Values; editable: boolean; informative?: boolean; types: string[]; products: { id: number; name: string; unit?: string; price?: number | null }[]; assistant?: { date: string | null; text: string }[]; showAssistant?: boolean }) {
+export function AnomalySheetForm({ id, initial, editable, informative, types, products, assistant = [], showAssistant = true, units = [], supplier, document, missingBlType }: { supplier?: { id: number | null; name: string }; document?: { label: string; href: string | null; photos?: string[] } | null; missingBlType?: string; units?: string[]; id: number; initial: Values; editable: boolean; informative?: boolean; types: string[]; products: { id: number; name: string; unit?: string; price?: number | null }[]; assistant?: { date: string | null; text: string }[]; showAssistant?: boolean }) {
   const { t } = useI18n();
   const a = t.anomalies;
   const s = t.sheet;
@@ -133,7 +133,16 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
       {supplier && (
         <dl className="grid gap-3 rounded-lg bg-stone-50 p-3 text-sm sm:grid-cols-3">
           <div><dt className="label">{t.common.supplier}</dt><dd className="font-medium">{supplier.id ? <Link href={`/mercurial/fournisseurs/${supplier.id}`} className="text-brand-700 hover:underline"><Paren text={supplier.name} /></Link> : <Paren text={supplier.name} />}</dd></div>
-          <div><dt className="label">{a.blInvoice}</dt><dd className="font-medium">{document?.href ? <Link href={document.href} className="text-brand-700 hover:underline">{document.label}</Link> : document?.label || "—"}</dd></div>
+          <div><dt className="label">{a.blInvoice}</dt><dd className="font-medium">{document?.label || "—"}
+            {/* Photo(s) du BL / de la facture prises à la réception : ouvertes en grand */}
+            {(document?.photos ?? []).length > 0 && (
+              <span className="mt-1 flex flex-wrap gap-1.5">
+                {document!.photos!.map((u, i) => (
+                  <a key={i} href={u} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-1.5 py-0.5 text-xs font-normal text-brand-700 hover:bg-stone-50">📎 {s.docPhoto}{document!.photos!.length > 1 ? ` ${i + 1}` : ""}</a>
+                ))}
+              </span>
+            )}
+          </dd></div>
           <div>
             <dt className="label">{s.docDate}</dt>
             <dd>{editable ? <DateField className="py-1 text-sm" value={v.docDate} onChange={(x) => { setV({ ...v, docDate: x }); setSaved(false); }} /> : <span className="font-medium">{v.docDate ? v.docDate.split("-").reverse().map((x, i) => (i === 2 ? x.slice(2) : x)).join("/") : "—"}</span>}</dd>

@@ -855,6 +855,7 @@ export const en: Dict = {
     blockFound: "Found",
     blockAdded: "Added",
     addBlock: "Add a block (other anomaly)",
+    docPhoto: "Photo",
     manageTypes: "Manage types",
     addType: "Add a type",
     productLinked: "Product",
