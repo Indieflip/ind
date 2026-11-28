@@ -191,6 +191,11 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
                           className={`rounded-lg border px-1 py-1.5 text-xs font-semibold ${l.decision === v ? (v === "conform" ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-red-500 bg-red-50 text-red-800") : "border-stone-300 bg-white text-stone-500"}`}>{v === "conform" ? w.accepted : t.decision.refuse}</button>
                       ))}
                     </div>
+                    {/* « + Anomalie » : fait apparaître le Type d'anomalie (la fiche d'anomalie est créée à l'enregistrement) */}
+                    {!motif && !auto && !l.typeManual && (
+                      <button type="button" onClick={() => setLine(l.key, { typeManual: true })}
+                        className="mt-1 w-full rounded-lg border border-orange-300 bg-orange-50 px-1 py-1 text-xs font-semibold text-orange-800 hover:bg-orange-100">+ {w.addAnomaly}</button>
+                    )}
                   </div>
                 )}
               </div>
@@ -228,8 +233,9 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
                   <label>{label(motif ? (reprise ? t.returnSlip.reasonTitle : w.chooseReason) : w.anomalyType)}
                     <select className={`input py-1.5 ${motif ? "" : "border-orange-300 bg-orange-50"}`} value={typeValue} onChange={(e) => setLine(l.key, { reason: e.target.value, typeManual: !motif })}>
                       <option value="">—</option>
-                      {[...new Set([...reasons, ...(typeValue ? [typeValue] : [])])].map((r) => <option key={r} value={r}>{r}</option>)}
+                      {[...new Set([...(motif || auto ? reasons : reasons.filter((x) => x !== t.anomalies.types.missing_bl && x !== WEIGH_TYPE)), ...(typeValue ? [typeValue] : [])])].map((r) => <option key={r} value={r}>{r}</option>)}
                     </select>
+                    {!motif && !auto && l.typeManual && <span className="mt-0.5 block text-[11px] text-orange-700">{typeValue ? w.anomalyOnSave : w.anomalyPickType}</span>}
                   </label>
                 )}
                 <label className={motif || auto || l.typeManual ? "" : "sm:col-span-2"}>{label(w.note)}<input className="input py-1.5" value={l.note ?? ""} onChange={(e) => setLine(l.key, { note: e.target.value })} /></label>

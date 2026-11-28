@@ -375,6 +375,9 @@ export const en: Dict = {
     resumeLine: "Resume",
     inProgressFiche: "Sheet in progress",
     inProgressBr: "Slip in progress",
+    addAnomaly: "Anomaly",
+    anomalyOnSave: "Anomaly sheet created on save",
+    anomalyPickType: "Choose the anomaly type",
     anomalyType: "Anomaly type",
     autoShort: "suggested",
     anomalyTile: "Anomaly",
@@ -1283,6 +1286,7 @@ export const en: Dict = {
     colAction: "What is done automatically",
     colWhere: "Where to see it",
     automations: [
+      { area: "Reception", trigger: "« + Anomaly » in a product Status (sheet in edit mode)", action: "The Anomaly type field appears; on save, an anomaly sheet of that type is created on the product (description = Note), kept (same ANO number) on later edits; type cleared: sheet removed if not yet followed up.", where: "Receiving sheet, Anomalies" },
       { area: "Réception", trigger: "Bon de reprise / retour enregistré (même formulaire qu'une livraison, N° BR)", action: "Chaque produit repris crée sa fiche d'anomalie du type du motif (obligatoire), en attente d'avoir (quantité reprise × prix) ; modification du bon (motif, quantité, prix) reportée sur la fiche ; produit déjà en anomalie sur la livraison d'origine : cette fiche est mise à jour (note datée BR…) au lieu d'en créer une. Pas de pesée, de suivi viande / poisson, de Mercurial ni d'export de la fiche de réception des marchandises.", where: "Anomalies, fiche du bon, livraison d'origine" },
       { area: "Réception", trigger: "Fiche de réception ou bon de reprise modifié", action: "Les fiches d'anomalie liées suivent les champs communs : produit, quantité (Refus / Retour, sinon écart facturé / contrôlé ; rien de facturé → toute la Q contrôlée), unité, prix, montant, motif (= type d'anomalie).", where: "Anomalies" },
       { area: "Réception", trigger: "Case « BL / Facture manquant » ou fiche sans document", action: "Fiche « BL manquant » avec toutes les infos (produits, quantités, prix, montant), d'office « En attente » de « Vérification facturation », mise à jour à chaque modification ; document reçu ensuite (saisi sur la fiche d'anomalie) affiché en violet sur la fiche de réception, sans la modifier.", where: "Anomalies, fiche de réception" },

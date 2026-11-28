@@ -458,6 +458,18 @@ async function writeContent(
         photoUrl: l.photos[0] ?? null, createdBy: user.id, createdAt: date,
       });
     }
+    // « + Anomalie » sur un produit conforme sans écart (mode modification) : type d'anomalie choisi → fiche d'anomalie du produit
+    else if (!reprise && l.decision === "conform" && !refused && !returned && l.reason && ![WEIGH_TYPE, t.anomalies.types.missing_bl].includes(motifLabel(l.reason, t)) && !keep.products.has(l.productName.toLowerCase())) {
+      await tx.insert(schema.anomalies).values({
+        receptionId: recId, lineId: line.id, supplierId, supplierName, productName: l.productName, productId,
+        nature: natureOf(l.categoryId), reference: lineRef(l),
+        type: reasonToAnomaly[l.reason] ?? typeOfLabel(l.reason, t) ?? "other",
+        problemType: motifLabel(l.reason, t),
+        description: l.note?.trim() || motifLabel(l.reason, t),
+        items: [{ productId, name: l.productName, qty: null, unit: l.unit, price: l.unitPrice }],
+        photoUrl: l.photos[0] ?? null, createdBy: user.id, createdAt: date,
+      });
+    }
     // Bon de reprise : produit repris par le fournisseur → fiche d'anomalie « Retour marchandise », en attente d'avoir.
     // Produit déjà en anomalie sur la livraison d'origine : cette fiche est mise à jour (note datée) au lieu d'en créer une autre.
     if (reprise) {
