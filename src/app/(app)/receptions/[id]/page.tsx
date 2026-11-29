@@ -33,7 +33,11 @@ export default async function ReceptionDetail({ params, searchParams }: { params
     const [draft, nos] = await Promise.all([buildEditDraft(rec, locale), receptionNos()]);
     return (
       <div className="space-y-4">
-        <Link href={`/receptions/${rec.id}`} className="no-print btn-ghost -ml-2 px-2"><Icon name="chevronLeft" className="h-4 w-4" /> {t.common.cancel}</Link>
+        <div className="no-print flex items-center justify-between gap-2">
+          <Link href={`/receptions/${rec.id}`} className="btn-ghost -ml-2 px-2"><Icon name="chevronLeft" className="h-4 w-4" /> {t.common.cancel}</Link>
+          {/* Supprimer la fiche depuis la modification (mêmes droits et confirmation que sur la fiche) */}
+          {can.deleteDraftReception(user.role) && <DeleteReceptionButton id={rec.id} label={t.receptions.deleteSheet} confirmText={t.receptions.deleteConfirm} />}
+        </div>
         <InlineEditor id={rec.id} initialDraft={draft} number={nos.get(rec.id) ?? "—"} />
       </div>
     );

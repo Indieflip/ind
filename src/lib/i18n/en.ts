@@ -187,6 +187,7 @@ export const en: Dict = {
     addNote: "Add note",
     notePlaceholder: "Additional information (credit received, exchange with supplier…)",
     noNotes: "No notes.",
+    deleteSheet: "Delete the sheet",
     deleteConfirm: "Permanently delete this delivery? Following numbers will shift.",
     sortAsc: "Sort A to Z",
     sortDesc: "Sort Z to A",

@@ -185,6 +185,7 @@ export const fr = {
     addNote: "Ajouter la note",
     notePlaceholder: "Information complémentaire (avoir reçu, échange avec le fournisseur…)",
     noNotes: "Aucune note.",
+    deleteSheet: "Supprimer la fiche",
     deleteConfirm: "Supprimer définitivement ce bon ? Les numéros des bons suivants seront décalés.",
     sortAsc: "Trier de A à Z",
     sortDesc: "Trier de Z à A",

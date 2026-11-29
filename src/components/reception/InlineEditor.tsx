@@ -166,26 +166,6 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
         </div>
       </section>
 
-      {/* Prévenir dès l'ouverture : produits sans prix unitaire (cliquer pour aller au produit) */}
-      {!reprise && (() => {
-        const noPrice = d.lines.filter((l) => l.productName.trim() && !l.unitPrice.trim() && !l.priceNotShown);
-        if (!noPrice.length) return null;
-        return (
-          <div className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
-            <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-            <div>
-              <p className="font-semibold">{noPrice.length} {w.missingPrice}</p>
-              <p className="mt-1 flex flex-wrap gap-1.5">
-                {noPrice.map((l) => (
-                  <button key={l.key} type="button" className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-red-800 ring-1 ring-red-300 hover:bg-red-100"
-                    onClick={() => document.getElementById(`il-${l.key}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>{l.productName} →</button>
-                ))}
-              </p>
-            </div>
-          </div>
-        );
-      })()}
-
       {/* Produits : mêmes cartes que la fiche, avec les champs modifiables */}
       <section className="space-y-3">
         {d.lines.map((l) => {
