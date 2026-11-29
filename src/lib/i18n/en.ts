@@ -952,6 +952,8 @@ export const en: Dict = {
     periods: { day: "Day", week: "Week", month: "Month" },
     searchOrigin: "Search a number, document, product…",
     noOriginInPeriod: "No delivery from this supplier in this period.",
+    noOriginForSupplier: "No delivery from this supplier in the last 6 months.",
+    chosenCount: "delivery(ies) selected",
     deliveriesInPeriod: "deliveries in the period",
     deliveriesShort: "deliv.",
     originHintStep2: "The products of these deliveries are taken at the next step (Check).",

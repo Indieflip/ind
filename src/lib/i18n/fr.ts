@@ -954,6 +954,8 @@ export const fr = {
     periods: { day: "Jour", week: "Semaine", month: "Mois" },
     searchOrigin: "Rechercher un N°, un document, un produit…",
     noOriginInPeriod: "Aucune livraison de ce fournisseur sur la période.",
+    noOriginForSupplier: "Aucune livraison de ce fournisseur sur les 6 derniers mois.",
+    chosenCount: "livraison(s) choisie(s)",
     deliveriesInPeriod: "livraisons sur la période",
     deliveriesShort: "livr.",
     originHintStep2: "Les produits de ces livraisons se reprennent à l'étape suivante (Contrôle).",
