@@ -136,6 +136,8 @@ export const fr = {
     tabAll: "Toutes les fiches",
     tabUnlinked: "Anciennes fiches : produits hors Mercurial",
     tabDuplicates: "Fiches doublons",
+    tabMultiAnomalies: "Plusieurs fiches d'anomalie",
+    tabMultiAnomaliesHint: "Fiches de réception avec au moins 2 fiches d'anomalie rattachées (colonne Anomalie) : vérifiez qu'il n'y a pas de doublon.",
     tabDuplicatesHint: "Fiches de réception d'un même fournisseur avec le même N° de document (BL, facture…) : vérifiez-les et supprimez ou corrigez le doublon (tri par la colonne BL / Facture pour les voir côte à côte).",
     tabUnlinkedHint: "Anciennes fiches (importées) avec au moins un produit non rattaché au Mercurial. Ouvrez la fiche, bouton Modifier, puis « Choisir dans le Mercurial » sur le produit : la fiche d'anomalie suit. La fiche sort de cet onglet dès que tous ses produits sont rattachés.",
     unlinkedHint: "Produits non rattachés au Mercurial / produits de la fiche : à rattacher avec « Choisir dans le Mercurial » (bouton Modifier)",

@@ -138,6 +138,8 @@ export const en: Dict = {
     tabAll: "All sheets",
     tabUnlinked: "Old sheets: products not in catalogue",
     tabDuplicates: "Duplicate sheets",
+    tabMultiAnomalies: "Several anomaly sheets",
+    tabMultiAnomaliesHint: "Receiving sheets with at least 2 linked anomaly sheets (Anomaly column): check there is no duplicate.",
     tabDuplicatesHint: "Receiving sheets sharing the same document number (delivery note, invoice…), grouped by number: check them and delete or fix the duplicate.",
     tabUnlinkedHint: "Old (imported) sheets with at least one product not linked to the catalogue. Open the sheet, Edit, then “Pick from catalogue” on the product: the anomaly sheet follows. The sheet leaves this tab once all its products are linked.",
     unlinkedHint: "Products not linked to the catalogue / products on the sheet: link them with “Pick from catalogue” (Edit button)",
