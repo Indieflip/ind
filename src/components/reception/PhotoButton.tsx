@@ -116,13 +116,20 @@ export function PhotoButton({
 const isPdf = (src: string) => src.startsWith("data:application/pdf") || /\.pdf($|\?)/i.test(src);
 
 /** Miniatures cliquables : un clic ouvre la photo en grand pour vérifier sa qualité */
-export function Thumbs({ photos, onRemove }: { photos: string[]; onRemove?: (i: number) => void }) {
+export function Thumbs({ photos, onRemove, icon }: { photos: string[]; onRemove?: (i: number) => void; icon?: boolean }) {
   const { t } = useI18n();
   const [view, setView] = useState<number | null>(null);
   if (!photos.length) return null;
   const current = view != null ? photos[view] : null;
   return (
     <>
+      {/* Mode pictogramme : un petit bouton photo (nombre de photos) qui ouvre la visionneuse */}
+      {icon ? (
+        <button type="button" onClick={() => setView(0)} title={t.wizard.viewPhoto} aria-label={t.wizard.viewPhoto}
+          className="inline-flex items-center gap-0.5 rounded-md p-1 align-middle text-brand-700 hover:bg-brand-50">
+          <Icon name="camera" className="h-4 w-4" />{photos.length > 1 && <span className="text-[11px] font-semibold">{photos.length}</span>}
+        </button>
+      ) : (
       <div className="flex flex-wrap gap-2">
         {photos.map((p, i) => (
           <div key={i} className="relative">
@@ -143,6 +150,7 @@ export function Thumbs({ photos, onRemove }: { photos: string[]; onRemove?: (i: 
           </div>
         ))}
       </div>
+      )}
       {current && (
         <div className="fixed inset-0 z-[90] flex flex-col bg-black/90" role="dialog" aria-modal="true" onClick={() => setView(null)}>
           <div className="flex items-center justify-between p-3 text-white" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>

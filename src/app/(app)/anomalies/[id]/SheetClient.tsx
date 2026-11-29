@@ -134,10 +134,9 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
       {supplier && (
         <dl className="grid gap-3 rounded-lg bg-stone-50 p-3 text-sm sm:grid-cols-3">
           <div><dt className="label">{t.common.supplier}</dt><dd className="font-medium">{supplier.id ? <Link href={`/mercurial/fournisseurs/${supplier.id}`} className="text-brand-700 hover:underline"><Paren text={supplier.name} /></Link> : <Paren text={supplier.name} />}</dd></div>
-          <div><dt className="label">{a.blInvoice}</dt><dd className="font-medium">{document?.label || "—"}
-            {/* Photo(s) du BL / de la facture prises à la réception : ouvertes en grand */}
-            {/* Photo(s) du BL / de la facture : ouvertes dans l'appli (visionneuse) */}
-            {(document?.photos ?? []).length > 0 && <div className="mt-1.5"><p className="mb-1 text-[11px] font-normal text-stone-500">{s.photosDocs} ({document!.photos!.length})</p><Thumbs photos={document!.photos!} /></div>}
+          <div><dt className="label">{a.blInvoice}</dt><dd className="flex items-center gap-1 font-medium">{document?.label || "—"}
+            {/* Photo(s) du BL / de la facture : petit pictogramme à droite du N°, ouvre la visionneuse de l'appli */}
+            {(document?.photos ?? []).length > 0 && <Thumbs photos={document!.photos!} icon />}
           </dd></div>
           <div>
             <dt className="label">{s.docDate}</dt>
