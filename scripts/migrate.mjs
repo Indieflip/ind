@@ -1862,6 +1862,14 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v7
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v76', '1') on conflict (key) do nothing`);
 }
 
+// Fiches de réception (consolidées ou non) : produit sans prix saisi → case « Non indiqué sur le bon » cochée, une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'price_not_shown_backfill_v1'`)).rows.length) {
+  const r = await db.execute(sql`update reception_lines l set price_not_shown = true from receptions r
+    where r.id = l.reception_id and r.kind = 'livraison' and l.unit_price is null and l.price_not_shown = false`);
+  console.log(`[migrate] prix non indiqué sur le bon : ${r.rowCount ?? 0} produit(s)`);
+  await db.execute(sql`insert into app_settings (key, value) values ('price_not_shown_backfill_v1', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");
