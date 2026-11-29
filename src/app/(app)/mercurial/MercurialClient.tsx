@@ -8,7 +8,7 @@ import {
   addMercurialRowAction, addUnitAction, deleteUnitAction, renameUnitAction, setProductActiveAction, updateMercurialRowAction,
 } from "@/lib/actions/mercurial";
 import { useI18n } from "@/lib/i18n/client";
-import { fmtDate, fmtMoney, sentence } from "@/lib/format";
+import { fmtMoney, sentence } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { UnitSelect } from "@/components/UnitSelect";
 import { NatureSelect } from "@/components/NatureSelect";
@@ -217,7 +217,6 @@ export function MercurialTable({ rows, suppliers, units, natures, editable }: {
       { key: "price", text: (r) => money(r.price), sort: (r) => r.price },
       { key: "dup", text: (r) => dupLabel(r), options: [m.dupYes, m.dupCheck] },
       // Date de création du produit (filtre « période »)
-      { key: "created", text: (r) => (r.created ? fmtDate(r.created, locale) : ""), sort: (r) => r.created ?? "", date: (r) => (r.created ? parisDayOf(r.created) : null) },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [suppliers, natures, units, locale, rows, dups, toCheck],
@@ -246,7 +245,7 @@ export function MercurialTable({ rows, suppliers, units, natures, editable }: {
   };
   const labels: Record<string, [string, "right" | undefined]> = {
     id: ["N°", "right"], supplier: [t.common.supplier, undefined], nature: [m.nature, undefined], name: [m.products, undefined], unit: [t.common.unit, undefined],
-    priceMin: [m.priceMin, "right"], price: [m.priceMax, "right"], updated: [m.updated, undefined], dup: [m.duplicate, undefined], created: [m.createdCol, undefined],
+    priceMin: [m.priceMin, "right"], price: [m.priceMax, "right"], updated: [m.updated, undefined], dup: [m.duplicate, undefined],
   };
   return (
     <>
@@ -348,7 +347,6 @@ function MercurialRow({ r, dup = "", suppliers, units, natures, editable, select
             </select>
           ) : dup && <span className={`badge ${dup === m.dupYes ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-800"}`}>{dup}</span>}
         </td>
-        <td className="whitespace-nowrap text-stone-600">{r.created ? fmtDate(r.created, locale) : ""}</td>
         <td className="text-right">
           {editable && !r.fv && <button className="btn-ghost px-1.5 py-1 text-xs" onClick={() => setEdit(true)} title={t.common.edit}><Icon name="edit" className="h-3.5 w-3.5" /> <span className="hidden xl:inline">{t.common.edit}</span></button>}
           {editable && r.fv && <Link href="/mercurial/fruits-legumes" className="btn-ghost px-1.5 py-1 text-xs" title={m.fvEdit}><Icon name="leaf" className="h-3.5 w-3.5" /> <span className="hidden xl:inline">{t.common.edit}</span></Link>}
@@ -375,7 +373,6 @@ function MercurialRow({ r, dup = "", suppliers, units, natures, editable, select
       <td><MoneyInput className="input py-1.5 text-right" defaultValue={str(r.priceMin)} onBlur={(e) => e.target.value !== str(r.priceMin) && save({ priceMin: e.target.value })} /></td>
       <td><MoneyInput className="input py-1.5 text-right" defaultValue={str(r.price)} onBlur={(e) => e.target.value !== str(r.price) && save({ price: e.target.value })} /></td>
       <td>{dup && <span className={`badge ${dup === m.dupYes ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-800"}`}>{dup}</span>}</td>
-      <td className="whitespace-nowrap text-stone-600">{r.created ? fmtDate(r.created, locale) : ""}</td>
       <td className="text-right">
         <button
           type="button"

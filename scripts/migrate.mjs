@@ -1914,6 +1914,12 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v7
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v79', '1') on conflict (key) do nothing`);
 }
 
+// Dev : Mercurial, colonne Date de création retirée, une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v80'`)).rows.length) {
+  await db.execute(sql`delete from dev_fields where form = 'mercurial' and section = 'Mercurial' and field = 'Date de création'`);
+  await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v80', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");
