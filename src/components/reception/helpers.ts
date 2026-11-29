@@ -1,5 +1,6 @@
 import { evaluateLine, type Evaluation } from "@/lib/rules";
 import { checkPrice } from "@/lib/pricing";
+import { SUPPLIER_ERROR_TYPE } from "@/lib/anomaly";
 import { fmtDate, num } from "@/lib/format";
 import type { Catalog, CatalogProduct, DocRef, Draft, DraftLine, ReceptionPayload } from "@/lib/reception-types";
 import type { Dict } from "@/lib/i18n";
@@ -162,7 +163,7 @@ export function detectedType(line: DraftLine, catalog: Catalog | undefined, labe
   const issues = evaluate(line, catalog).issues.filter((i) => i !== "temp_missing" && i !== "temp_limit" && i !== "dlc_short" && !(kg && i === "qty_less"));
   const first = issues[0];
   if (!first) return null;
-  return first.startsWith("temp") || first === "truck_over" ? labels.temperature : first.startsWith("dlc") ? labels.dlc : kg && first === "qty_more" ? weighType : labels.missing;
+  return first.startsWith("temp") || first === "truck_over" ? labels.temperature : first.startsWith("dlc") ? labels.dlc : first === "qty_more" ? (kg ? weighType : SUPPLIER_ERROR_TYPE) : labels.missing;
 }
 
 export function priceCheck(line: DraftLine) {

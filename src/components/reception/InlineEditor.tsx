@@ -54,6 +54,26 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
   const units = catalog?.units ?? DEFAULT_UNITS;
   const reasons = [...(catalog?.reasons ?? [])].sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" }));
   const supplierProducts = (catalog?.products ?? []).filter((p) => p.supplierId === d.supplierId);
+  // Fournisseur changé : choisi dans la liste (compte existant) ou tapé (nouveau compte créé à l'enregistrement) ;
+  // chaque produit est rattaché au produit de même nom du nouveau fournisseur, sinon créé dans son Mercurial
+  const suppliersAz = [...(catalog?.suppliers ?? [])].sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
+  const knownSupplier = !d.supplierName.trim() || suppliersAz.some((s) => s.id === d.supplierId);
+  const changeSupplier = (name: string) => {
+    const nk = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
+    const s = suppliersAz.find((x) => nk(x.name) === nk(name));
+    const sid = s?.id ?? null;
+    setD((x) => {
+      if (sid === x.supplierId && (s ? s.name : name) === x.supplierName) return x;
+      const prods = (catalog?.products ?? []).filter((p) => sid != null && p.supplierId === sid);
+      return {
+        ...x, supplierId: sid, supplierName: s ? s.name : name,
+        lines: sid === x.supplierId ? x.lines : x.lines.map((l) => {
+          const p = prods.find((y) => nk(y.name) === nk(l.productName));
+          return p ? { ...l, productId: p.id, mercurialPrice: p.price ?? null, mercurialMin: p.priceMin ?? null, priceLocked: !!p.locked } : { ...l, productId: null, mercurialPrice: null, mercurialMin: null, priceLocked: false };
+        }),
+      };
+    });
+  };
   // Produit tapé = un produit du Mercurial du fournisseur : la ligne prend ce produit (compte, unité, catégorie, tranche de prix)
   const replaceProduct = (key: string, name: string) => {
     const p = supplierProducts.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase());
@@ -65,6 +85,7 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
   async function save() {
     setError("");
     const named = d.lines.filter((l) => l.productName.trim());
+    if (!d.supplierName.trim()) { setError(w.supplierRequired); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     const go = (key: string, msg: string) => { setError(msg); setTimeout(() => document.getElementById(`il-${key}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
     if (reprise) {
       const noQty = named.find((l) => !((num(l.qtyReceived) ?? num(l.qtyOrdered) ?? 0) > 0));
@@ -95,7 +116,11 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
         <div className={`flex flex-wrap items-start justify-between gap-4 px-5 py-4 text-white ${reprise ? "bg-gradient-to-r from-amber-600 to-amber-500" : "bg-gradient-to-r from-[#6b4226] to-[#8b5a3c]"}`}>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-white/75">✎ {t.editReception.title} · {number}</p>
-            <h1 className="mt-0.5 text-2xl font-bold leading-tight">{d.supplierName}</h1>
+            {/* Fournisseur modifiable : liste des comptes fournisseurs (A-Z) ou nom libre */}
+            <input className="mt-1 w-full max-w-md rounded-lg border-0 bg-white/95 px-2 py-1 text-xl font-bold text-stone-900" list="il-suppliers" value={d.supplierName}
+              aria-label={t.common.supplier} onChange={(e) => changeSupplier(e.target.value)} />
+            <datalist id="il-suppliers">{suppliersAz.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+            {!knownSupplier && <p className="mt-0.5 text-xs font-medium text-amber-200">{w.newSupplierHint}</p>}
             <input type="datetime-local" className="mt-2 rounded-lg border-0 bg-white/95 px-2 py-1 text-sm text-stone-900" value={d.deliveredAt} onChange={(e) => setD((x) => ({ ...x, deliveredAt: e.target.value }))} aria-label={reprise ? w.dateTimeReturn : w.dateTime} />
           </div>
           <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-semibold">{t.receptions.inlineEditing}</span>

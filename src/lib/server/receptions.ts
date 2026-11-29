@@ -12,7 +12,7 @@ const fmtEuro = (n: number | null | undefined) => (n == null ? "—" : `${n.toFi
 import { dictFor } from "@/lib/i18n";
 import { docLabel } from "@/lib/documents";
 import { natureOfCategory } from "@/lib/nature";
-import { WEIGH_TYPE } from "@/lib/anomaly";
+import { WEIGH_TYPE, SUPPLIER_ERROR_TYPE } from "@/lib/anomaly";
 import type { SessionUser } from "@/lib/auth";
 import { legacyOf, waitingList } from "@/lib/anomaly";
 import { recNo } from "@/lib/numbering";
@@ -446,7 +446,7 @@ async function writeContent(
         type: first.startsWith("temp") ? "temperature" : first.startsWith("dlc") ? "dlc" : first === "qty_less" ? "missing" : "quantity",
         // Type « Quantité » supprimé : quantité en trop affichée « Quantité produit »
         // Au kg, un poids reçu en trop est un écart de pesée positif : pour information (hors réclamations et économies)
-        ...(first.startsWith("qty") ? { problemType: unitName(l.unit) === "Kg" ? WEIGH_TYPE : t.anomalies.types.missing } : {}),
+        ...(first.startsWith("qty") ? { problemType: unitName(l.unit) === "Kg" ? WEIGH_TYPE : first === "qty_more" ? SUPPLIER_ERROR_TYPE : t.anomalies.types.missing } : {}),
         // Type d'anomalie choisi sur la fiche (sinon celui calculé ci-dessus)
         ...(l.reason ? { problemType: motifLabel(l.reason, t), type: reasonToAnomaly[l.reason] ?? typeOfLabel(l.reason, t) ?? (first.startsWith("temp") ? "temperature" : first.startsWith("dlc") ? "dlc" : first === "qty_less" ? "missing" : "quantity") } : {}),
         description: `${t.anomalies.detected} : ${facts.join(" ; ")}`,

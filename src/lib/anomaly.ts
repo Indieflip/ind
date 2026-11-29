@@ -109,6 +109,8 @@ export function isInformative(a: { type: string; source?: string | null; descrip
 
 /** Type d'anomalie des fiches venues de l'onglet « Écarts pesées » */
 export const WEIGH_TYPE = "Écart de pesée";
+/** Quantité contrôlée supérieure à la quantité facturée (hors kg) : type « Erreur fournisseur » */
+export const SUPPLIER_ERROR_TYPE = "Erreur fournisseur";
 
 /** Origine d'une fiche d'anomalie (pour distinguer deux fiches du même produit / type) : pesée, retour, refus, contrôle… */
 export type Origin = "pesee" | "retour" | "refus" | "reserve" | "controle" | "bl" | "vehicule" | "prix" | "reprise" | "fichier" | "saisie";
