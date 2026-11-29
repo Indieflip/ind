@@ -1870,6 +1870,35 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'price_not_sho
   await db.execute(sql`insert into app_settings (key, value) values ('price_not_shown_backfill_v1', '1') on conflict (key) do nothing`);
 }
 
+// Renumérotation par date (2e fois, demandée) : RCP / BR par type et date de livraison, ANO par date de création,
+// R par date de la première anomalie (regroupements conservés) ; par année, remise à zéro le 01/01 ; trous comblés.
+// Anciens numéros sauvegardés dans app_settings (renumber_by_date_v2_backup) pour pouvoir revenir en arrière.
+if (!(await db.execute(sql`select 1 from app_settings where key = 'renumber_by_date_v2'`)).rows.length) {
+  const backup = {
+    receptions: (await db.execute(sql`select id, seq from receptions order by id`)).rows.map((x) => [x.id, x.seq]),
+    anomalies: (await db.execute(sql`select id, number, claim_no from anomalies order by id`)).rows.map((x) => [x.id, x.number, x.claim_no]),
+  };
+  await db.execute(sql`insert into app_settings (key, value) values ('renumber_by_date_v2_backup', ${JSON.stringify(backup)}) on conflict (key) do nothing`);
+  const r1 = await db.execute(sql`update receptions r set seq = x.n from (
+      select id, row_number() over (partition by kind, extract(year from delivered_at at time zone 'Europe/Paris') order by delivered_at, id) as n from receptions
+    ) x where r.id = x.id and r.seq is distinct from x.n`);
+  const r2 = await db.execute(sql`update anomalies a set number = x.n from (
+      select id, row_number() over (partition by extract(year from created_at at time zone 'Europe/Paris') order by created_at, id) as n from anomalies
+    ) x where a.id = x.id and a.number is distinct from x.n`);
+  const r3 = await db.execute(sql`update anomalies a set claim_no = x.n from (
+      select g.old, g.y, row_number() over (partition by g.y order by g.first, g.old) as n
+      from (select claim_no as old, extract(year from created_at at time zone 'Europe/Paris') as y, min(created_at) as first from anomalies where claim_no is not null group by 1, 2) g
+    ) x where a.claim_no = x.old and extract(year from a.created_at at time zone 'Europe/Paris') = x.y and a.claim_no is distinct from x.n`);
+  console.log(`[migrate] renumérotation par date : ${r1.rowCount ?? 0} fiche(s) de réception, ${r2.rowCount ?? 0} anomalie(s), ${r3.rowCount ?? 0} réclamation(s) renumérotée(s)`);
+  await db.execute(sql`insert into app_settings (key, value) values ('renumber_by_date_v2', '1') on conflict (key) do nothing`);
+}
+
+// Dev : renumérotation par date refaite (BR comprise), une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v77'`)).rows.length) {
+  await db.execute(sql`update dev_fields set rule = ${"Renumérotation par date (refaite le 29/11/26) : RCP et BR chacun dans sa suite, par date de livraison ; ANO par date de création ; R par date de la première anomalie (regroupements conservés) ; par année, trous comblés ; les nouvelles fiches prennent la suite. Anciens numéros sauvegardés (retour possible). Type « Produit manquant » renommé « Produit - Quantité »."} where form = 'anomaly' and field = 'N° (renumérotation)'`);
+  await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v77', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");
