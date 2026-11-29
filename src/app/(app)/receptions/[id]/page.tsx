@@ -261,7 +261,7 @@ export default async function ReceptionDetail({ params, searchParams }: { params
                     const lo = num(l.mercurialMin) ?? num(l.mercurialPrice) ?? cur?.lo ?? null;
                     const hi = num(l.mercurialPrice) ?? cur?.hi ?? lo;
                     return lo != null ? <span className="ml-1 text-[11px] text-brand-700">{t.wizard.mercurial} {fmtMoney(lo, locale)}{hi != null && hi !== lo ? ` – ${fmtMoney(hi, locale)}` : ""}</span> : null;
-                  })()}</dt><dd>{fmtMoney(l.unitPrice, locale)}{gap ? <span className={gap > 0 ? " text-red-600" : " text-emerald-600"}> {fmtPct(gap)}</span> : null}</dd></div>
+                  })()}</dt><dd>{fmtMoney(l.unitPrice, locale)}{gap ? <span className={gap > 0 ? " text-red-600" : " text-emerald-600"}> {fmtPct(gap)}</span> : null}{l.priceNotShown && <span className={`block text-[11px] ${l.unitPrice == null ? "font-semibold text-amber-700" : "text-stone-500"}`}>{l.unitPrice == null ? t.wizard.seeInvoicing : t.wizard.priceFromMercurial}</span>}</dd></div>
                 )}
               </dl>
               {l.reason && <p className="mt-1 text-xs text-stone-600">{(t.reasons as Record<string, string>)[l.reason] ?? l.reason}</p>}
@@ -311,6 +311,8 @@ export default async function ReceptionDetail({ params, searchParams }: { params
                   {showPrices && (
                     <td className="text-right tabular-nums">
                       {fmtMoney(l.unitPrice, locale)}
+                      {/* Prix non indiqué sur le bon : prix du Mercurial ; unité différente du Mercurial : voir la facturation */}
+                      {l.priceNotShown && <div className={`text-[11px] ${l.unitPrice == null ? "font-semibold text-amber-700" : "text-stone-500"}`}>{l.unitPrice == null ? t.wizard.seeInvoicing : t.wizard.priceFromMercurial}</div>}
                       {gap != null && gap !== 0 && <div className={`text-xs font-semibold ${gap > 0 ? "text-red-600" : "text-emerald-600"}`}>{fmtPct(gap)}</div>}
                     </td>
                   )}

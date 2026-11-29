@@ -1920,6 +1920,29 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v8
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v80', '1') on conflict (key) do nothing`);
 }
 
+// Fiches de réception : « Non indiqué sur le bon » coché et pas de prix → prix du Mercurial (prix relevé à la réception, sinon prix du compte produit,
+// le maximum s'il y a une fourchette), seulement si l'unité de la ligne = unité du Mercurial ; sinon pas de calcul (voir la facturation). Une fois,
+// lignes complétées sauvegardées (price_from_mercurial_v1_backup) pour pouvoir revenir en arrière
+if (!(await db.execute(sql`select 1 from app_settings where key = 'price_from_mercurial_v1'`)).rows.length) {
+  const ALIASES = { Pce: "Pièce", Piece: "Pièce", Bte: "Boite", Boîte: "Boite", Seaux: "Seau", Sceaux: "Seau", Btl: "Bouteille", Bqt: "Pièce", Bocal: "Bocal / Pot", Pot: "Bocal / Pot", "Bocal / pot": "Bocal / Pot", "Bocal/pot": "Bocal / Pot" };
+  const unitName = (u) => { const x = String(u ?? "").trim().toLowerCase(); if (!x) return ""; const n = x.charAt(0).toUpperCase() + x.slice(1); return ALIASES[n] ?? n; };
+  const rows = (await db.execute(sql`select l.id, l.unit, p.unit as punit, coalesce(l.mercurial_price, l.mercurial_min, p.price, p.price_min) as ref
+    from reception_lines l join receptions r on r.id = l.reception_id left join products p on p.id = l.product_id
+    where r.kind = 'livraison' and l.price_not_shown and l.unit_price is null`)).rows;
+  const fill = rows.filter((x) => x.ref != null && x.punit && unitName(x.unit) === unitName(x.punit));
+  for (const x of fill) await db.execute(sql`update reception_lines set unit_price = ${x.ref} where id = ${x.id} and unit_price is null`);
+  await db.execute(sql`insert into app_settings (key, value) values ('price_from_mercurial_v1_backup', ${JSON.stringify(fill.map((x) => x.id))}) on conflict (key) do nothing`);
+  console.log(`[migrate] prix du Mercurial repris : ${fill.length} produit(s) ; ${rows.length - fill.length} sans prix (unité différente ou pas de prix au Mercurial : voir la facturation)`);
+  await db.execute(sql`insert into app_settings (key, value) values ('price_from_mercurial_v1', '1') on conflict (key) do nothing`);
+}
+
+// Dev : prix non indiqué → prix du Mercurial si même unité, une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v81'`)).rows.length) {
+  const pos = Number((await db.execute(sql`select coalesce(max(position), 0) + 1 as p from dev_fields`)).rows[0].p);
+  await db.execute(sql`insert into dev_fields (form, section, field, required, rule, message, position) values ('reception', 'Produits', 'Non indiqué sur le bon (prix)', false, ${"Case cochée : prix du Mercurial repris (relevé à la réception, sinon compte produit ; maximum de la fourchette) si l'unité de la ligne = unité du Mercurial. Unité différente ou pas de prix au Mercurial : pas de calcul, « voir la facturation » (fiche : « Non indiqué · voir la facturation »). Anciennes fiches complétées de la même façon (consolidées ou non)."}, '', ${pos})`);
+  await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v81', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");

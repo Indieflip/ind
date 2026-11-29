@@ -1,4 +1,5 @@
 "use client";
+import { unitName } from "@/lib/units";
 import { DateField } from "@/components/DateField";
 import { MoneyInput } from "@/components/MoneyInput";
 import { appConfirm } from "@/components/Confirm";
@@ -275,11 +276,14 @@ function LineCard({
             <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={!!line.priceNotShown} onChange={(e) => {
               // Prix non indiqué sur le bon : on reprend le prix du Mercurial (le prix maximum s'il y a une fourchette)
               const cp = line.productId ? catalog?.products.find((x) => x.id === line.productId) : undefined;
-              const ref = line.mercurialPrice ?? line.mercurialMin ?? cp?.price ?? cp?.priceMin ?? null;
+              // Unité différente de celle du Mercurial : pas de calcul possible, voir la facturation
+              const sameUnit = !cp?.unit || unitName(cp.unit) === unitName(line.unit);
+              const ref = sameUnit ? line.mercurialPrice ?? line.mercurialMin ?? cp?.price ?? cp?.priceMin ?? null : null;
               onChange(e.target.checked ? { priceNotShown: true, unitPrice: ref != null ? String(ref).replace(".", ",") : "" } : { priceNotShown: false, unitPrice: "" });
             }} />
             {t.wizard.priceNotShown}
           </label>
+          {line.priceNotShown && !line.unitPrice.trim() && <p className="mt-0.5 text-xs font-semibold text-amber-700">{t.wizard.seeInvoicingUnit}</p>}
           {pc.kind === "locked" && <p className="mt-0.5 text-xs font-semibold text-red-700">{fmtPct(pc.pct)} · {t.wizard.lockedWarn}</p>}
           {(pc.kind === "increase" || pc.kind === "decrease") && (
             <p className={`mt-0.5 text-xs font-semibold ${pc.kind === "increase" ? "text-red-600" : "text-emerald-600"}`}>{fmtPct(pc.pct)}</p>

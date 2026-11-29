@@ -13,6 +13,7 @@ import { UnitSelect } from "@/components/UnitSelect";
 import { appConfirm } from "@/components/Confirm";
 import { Icon } from "../Icon";
 import { OriginPicker, OriginProducts } from "./Origins";
+import { unitName } from "@/lib/units";
 import { buildReservesText, detectedType, docsOf, lineFromProduct, needsDlc, toPayload } from "./helpers";
 
 const DEFAULT_UNITS = ["Pièce", "Kg", "Litre", "Sachet"];
@@ -209,11 +210,14 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
                   <label className="mt-1 flex items-center gap-1.5 text-[11px] text-stone-600">
                     <input type="checkbox" className="h-3.5 w-3.5 accent-brand-600" checked={!!l.priceNotShown} onChange={(e) => {
                       const cp = l.productId ? catalog?.products.find((x) => x.id === l.productId) : undefined;
-                      const ref = l.mercurialPrice ?? l.mercurialMin ?? cp?.price ?? cp?.priceMin ?? null;
+                      // Unité différente de celle du Mercurial : pas de calcul possible, voir la facturation
+                      const sameUnit = !cp?.unit || unitName(cp.unit) === unitName(l.unit);
+                      const ref = sameUnit ? l.mercurialPrice ?? l.mercurialMin ?? cp?.price ?? cp?.priceMin ?? null : null;
                       setLine(l.key, e.target.checked ? { priceNotShown: true, unitPrice: ref != null ? String(ref).replace(".", ",") : "" } : { priceNotShown: false, unitPrice: "" });
                     }} /> {w.priceNotShown}
                   </label>
                   {!reprise && !l.unitPrice.trim() && !l.priceNotShown && <span className="block text-[11px] font-semibold text-red-700">⚠ {w.priceMissingShort}</span>}
+                  {l.priceNotShown && !l.unitPrice.trim() && <span className="block text-[11px] font-semibold text-amber-700">{w.seeInvoicingUnit}</span>}
                 </div>
                 {!reprise && <label>{label(w.temperature)}<input className="input py-1.5" inputMode="decimal" value={l.temperature} onChange={(e) => setLine(l.key, { temperature: e.target.value })} /></label>}
                 {!reprise && <label>{label(w.dlc)}<DateField className="py-1.5" value={l.dlc} onChange={(v) => setLine(l.key, { dlc: v })} /></label>}
