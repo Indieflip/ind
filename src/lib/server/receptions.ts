@@ -622,6 +622,7 @@ export async function saveReception(p: Payload, user: SessionUser): Promise<numb
       .values({ clientUuid: p.clientUuid, ...supplier, ...headerValues(p), kind, seq, createdBy: user.id })
       .returning();
     await writeContent(tx, rec.id, supplier, p, user, t, undefined, undefined, undefined, false, kind === "reprise" ? { no: recNo(kind, seq), originIds: [rec.originReceptionId, ...(rec.originExtraIds ?? [])].filter((x): x is number => !!x) } : null);
+    await groupReceptionAnomalies(tx, rec.id, t);
     await tx.delete(schema.receptionDrafts).where(eq(schema.receptionDrafts.clientUuid, p.clientUuid));
     return rec.id;
   });
@@ -905,8 +906,64 @@ export async function updateReception(id: number, p: Payload, user: SessionUser)
         }
       }
     }
+    await groupReceptionAnomalies(tx, id, t);
     return id;
   });
+}
+
+/**
+ * 1 fiche de réception = 1 fiche d'anomalie avec toutes ses anomalies (sauf cas à part : écart de pesée, fichier de suivi,
+ * fiche déjà suivie, bon de reprise, ancienne fiche importée).
+ * - BL / facture manquant : la fiche « BL manquant » reprend les produits sans anomalie + un bloc par autre anomalie (produit concerné seulement) ;
+ * - sinon, s'il y a plusieurs anomalies : la 1re garde son type et son produit, chaque autre devient un bloc.
+ * Les blocs ainsi créés sont marqués « auto » (recalculés à chaque modification) ; les blocs ajoutés à la main sur la fiche d'anomalie restent.
+ */
+async function groupReceptionAnomalies(tx: Tx, receptionId: number, t: ReturnType<typeof dictFor>) {
+  const rec = await tx.query.receptions.findFirst({ where: eq(schema.receptions.id, receptionId), columns: { kind: true, importedFrom: true } });
+  if (!rec || rec.kind === "reprise" || rec.importedFrom) return;
+  const all = await tx.select().from(schema.anomalies).where(eq(schema.anomalies.receptionId, receptionId)).orderBy(asc(schema.anomalies.id));
+  const followed = (a: (typeof all)[number]) => a.status !== "open" || !!a.followUp || !!a.nextActionAt || !!a.result || !!a.consolidatedAt || !!a.lastActionAt || (a.stage !== "a_traiter" && a.type !== "missing_bl");
+  const apart = (a: (typeof all)[number]) => a.source === "weigh" || a.source === "file";
+  type Blk = NonNullable<(typeof all)[number]["blocks"]>[number] & { auto?: boolean };
+  const bl = all.find((a) => a.type === "missing_bl");
+  // Fiche d'accueil : BL manquant, sinon une fiche qui a déjà des blocs automatiques, sinon la 1re fiche non suivie
+  const candidates = all.filter((a) => a.type !== "missing_bl" && !apart(a));
+  const host = bl ?? candidates.find((a) => (a.blocks as Blk[] | null)?.some((b) => b.auto)) ?? candidates.find((a) => !followed(a));
+  if (!host) return;
+  const fold = candidates.filter((a) => a.id !== host.id && !followed(a));
+  const kept = candidates.filter((a) => a.id !== host.id && followed(a));
+  const oldBlocks = (host.blocks as Blk[] | null) ?? [];
+  if (!fold.length && !oldBlocks.some((b) => b.auto)) return;
+  const autoBlocks: Blk[] = fold.map((a) => ({
+    problemType: a.problemType || t.anomalies.types[a.type],
+    description: a.description ?? "",
+    items: a.items?.length ? a.items : a.productName ? [{ productId: a.productId, name: a.productName, qty: null, unit: "", price: null }] : [],
+    auto: true,
+  }));
+  const blocks = [...oldBlocks.filter((b) => !b.auto), ...autoBlocks];
+  const nk = (x: string | null | undefined) => (x ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  const set: Partial<typeof schema.anomalies.$inferInsert> = { blocks: blocks.length ? blocks : null };
+  let own: number | null;
+  if (host.type === "missing_bl") {
+    // Produits de la fiche sans anomalie (ceux des blocs et des fiches suivies à part sont retirés de la liste)
+    // (par ligne de la fiche quand l'anomalie la connaît, sinon par nom de produit)
+    const others = [...fold, ...kept];
+    const coveredLines = new Set(others.map((a) => a.lineId).filter((x): x is number => x != null));
+    const covered = new Set(others.filter((a) => a.lineId == null).flatMap((a) => [a.productName, ...(a.items ?? []).map((x) => x.name)].map(nk)).filter(Boolean));
+    const lines = await tx.select().from(schema.receptionLines).where(eq(schema.receptionLines.receptionId, receptionId)).orderBy(asc(schema.receptionLines.position));
+    const items = lines.filter((l) => !coveredLines.has(l.id) && !covered.has(nk(l.productName))).map((l) => ({ productId: l.productId, name: l.productName, qty: num(l.qtyReceived) ?? num(l.qtyOrdered), unit: l.unit ?? "", price: num(l.unitPrice) }));
+    set.items = items;
+    set.productName = items.length === 1 ? items[0].name : null;
+    own = items.length && items.every((x) => x.qty != null && x.price != null) ? items.reduce((s, x) => s + x.qty! * x.price!, 0) : items.length ? null : 0;
+  } else {
+    const items = host.items ?? [];
+    own = items.length && items.every((x) => x.qty != null && x.price != null) ? items.reduce((s, x) => s + x.qty! * x.price!, 0)
+      : host.claimedAmount != null ? Number(host.claimedAmount) - blocksSum(oldBlocks) : null;
+  }
+  const total = own != null ? own + blocksSum(blocks) : null;
+  set.claimedAmount = total != null ? String(Math.round(total * 100) / 100) : host.claimedAmount;
+  await tx.update(schema.anomalies).set(set).where(eq(schema.anomalies.id, host.id));
+  if (fold.length) await tx.delete(schema.anomalies).where(inArray(schema.anomalies.id, fold.map((a) => a.id)));
 }
 
 /** Montant des blocs « autre anomalie » d'une fiche d'anomalie (quantité × prix des produits connus) */
