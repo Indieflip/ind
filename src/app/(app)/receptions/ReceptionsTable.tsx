@@ -2,7 +2,7 @@
 import { recNo } from "@/lib/numbering";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, useEffect } from "react";
+import { useMemo, useState, useTransition, useEffect } from "react";
 import { deleteReceptionsAction } from "@/lib/actions/receptions";
 import { useI18n } from "@/lib/i18n/client";
 import { DataTable, type Col } from "@/components/table/DataTable";
@@ -32,6 +32,8 @@ export interface ReceptionRow {
   draftId?: number;
   /** Bon de reprise / retour (N° BR) : même fiche qu'une livraison, numérotation à part */
   reprise?: boolean;
+  /** N° des documents (BL, facture…) normalisés, pour repérer les fiches doublons */
+  docKeys?: string[];
 }
 
 export function ReceptionsTable({ rows, canDelete, canEdit = false }: { rows: ReceptionRow[]; canDelete: boolean; canEdit?: boolean }) {
@@ -39,12 +41,17 @@ export function ReceptionsTable({ rows, canDelete, canEdit = false }: { rows: Re
   const router = useRouter();
   const [sel, setSel] = useState<Set<string | number>>(new Set());
   const [pending, start] = useTransition();
-  // Onglets : toutes les fiches / anciennes fiches dont un produit n'est pas rattaché au Mercurial (tri des anciennes fiches)
-  const [tab, setTab] = useState<"all" | "unlinked">("all");
-  useEffect(() => { try { if (sessionStorage.getItem("receptions-tab") === "unlinked") setTab("unlinked"); } catch { /* onglet par défaut */ } }, []);
-  const pick = (v: "all" | "unlinked") => { setTab(v); setSel(new Set()); try { sessionStorage.setItem("receptions-tab", v); } catch { /* préférence non gardée */ } };
-  const unlinkedRows = rows.filter((r) => r.imported && !r.draftId && (r.unlinkedCount ?? 0) > 0);
-  const shownRows = tab === "unlinked" ? unlinkedRows : rows;
+  // Onglets : toutes les fiches / fiches doublons (fiches de réception avec un même N° de document), regroupées par N°
+  const [tab, setTab] = useState<"all" | "dup">("all");
+  useEffect(() => { try { if (sessionStorage.getItem("receptions-tab") === "dup") setTab("dup"); } catch { /* onglet par défaut */ } }, []);
+  const pick = (v: "all" | "dup") => { setTab(v); setSel(new Set()); try { sessionStorage.setItem("receptions-tab", v); } catch { /* préférence non gardée */ } };
+  const dupRows = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const r of rows) if (!r.draftId) for (const k of new Set(r.docKeys ?? [])) count.set(k, (count.get(k) ?? 0) + 1);
+    const keyOf = (r: ReceptionRow) => (r.docKeys ?? []).filter((k) => (count.get(k) ?? 0) > 1).sort()[0];
+    return rows.filter((r) => !r.draftId && keyOf(r)).sort((a, b) => keyOf(a)!.localeCompare(keyOf(b)!) || a.dateSort.localeCompare(b.dateSort));
+  }, [rows]);
+  const shownRows = tab === "dup" ? dupRows : rows;
   const stateLabel = (r: ReceptionRow) => (r.draftId || r.reprise ? "—" : r.consolidated ? t.receptions.consolidated : r.imported ? t.receptions.importedState : t.receptions.toConsolidate);
   const href = (r: ReceptionRow) => (r.draftId ? `/receptions/new?draft=${r.draftId}` : `/receptions/${r.id}`);
   const cols: Col<ReceptionRow>[] = [
@@ -110,13 +117,13 @@ export function ReceptionsTable({ rows, canDelete, canEdit = false }: { rows: Re
         </div>
       )}
       <div className="no-print mb-3 flex flex-wrap gap-1.5 text-sm">
-        {([["all", t.receptions.tabAll, rows.filter((r) => !r.draftId).length], ["unlinked", t.receptions.tabUnlinked, unlinkedRows.length]] as const).map(([k, label, n]) => (
+        {([["all", t.receptions.tabAll, rows.filter((r) => !r.draftId).length], ["dup", t.receptions.tabDuplicates, dupRows.length]] as const).map(([k, label, n]) => (
           <button key={k} type="button" onClick={() => pick(k)} className={`rounded-lg border px-3 py-1.5 font-medium ${tab === k ? "border-red-500 bg-white text-stone-900" : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50"}`}>
-            {label} <span className={`ml-1 rounded-full px-1.5 text-xs ${k === "unlinked" && n ? "bg-amber-100 text-amber-900" : "bg-stone-100 text-stone-600"}`}>{n}</span>
+            {label} <span className={`ml-1 rounded-full px-1.5 text-xs ${k === "dup" && n ? "bg-amber-100 text-amber-900" : "bg-stone-100 text-stone-600"}`}>{n}</span>
           </button>
         ))}
       </div>
-      {tab === "unlinked" && <p className="mb-2 text-xs text-stone-500">{t.receptions.tabUnlinkedHint}</p>}
+      {tab === "dup" && <p className="mb-2 text-xs text-stone-500">{t.receptions.tabDuplicatesHint}</p>}
       <DataTable
         rows={shownRows}
         cols={cols}

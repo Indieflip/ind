@@ -1943,6 +1943,13 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v8
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v81', '1') on conflict (key) do nothing`);
 }
 
+// Dev : onglet Fiches doublons (même N° de document), une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v82'`)).rows.length) {
+  const pos = Number((await db.execute(sql`select coalesce(max(position), 0) + 1 as p from dev_fields`)).rows[0].p);
+  await db.execute(sql`insert into dev_fields (form, section, field, required, rule, message, position) values ('reception', 'Liste des fiches de réception', 'Fiches doublons', false, ${"Onglet « Fiches doublons » (remplace « Anciennes fiches : produits hors Mercurial ») : fiches de réception (et BR) ayant un même N° de document (BL, facture, autre ; majuscules, espaces et ponctuation ignorés) chez le même fournisseur. La colonne « Hors Mercurial » reste dans le tableau."}, '', ${pos})`);
+  await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v82', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");

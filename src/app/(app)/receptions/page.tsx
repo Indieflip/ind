@@ -57,6 +57,8 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
           status: r.kind === "reprise" ? "return" : r.status,
           statusLabel: r.kind === "reprise" ? t.returnSlip.badge : t.receptionStatus[r.status],
           reprise: r.kind === "reprise",
+          // N° de documents normalisés (majuscules, sans espaces ni ponctuation), par fournisseur : fiches doublons
+          docKeys: [...new Set([...((r.documents as { number: string }[] | null) ?? []).map((d) => d.number), r.blNumber ?? ""].map((n) => n.toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean).map((n) => `${r.supplierName.trim().toLowerCase()}|${n}`))],
           consolidated: !!r.consolidatedAt,
           imported: !!r.importedFrom,
           author: r.createdByName,
