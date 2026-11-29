@@ -1899,6 +1899,14 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v7
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v77', '1') on conflict (key) do nothing`);
 }
 
+// Dev : modification d'une fiche / d'un BR (titre, bloc Produits, Provenance), loupe du récap, une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v78'`)).rows.length) {
+  const pos = Number((await db.execute(sql`select coalesce(max(position), 0) + 1 as p from dev_fields`)).rows[0].p);
+  await db.execute(sql`insert into dev_fields (form, section, field, required, rule, message, position) values ('reception', 'Modification', 'Titre, Produits, Provenance (BR)', false, ${"Titre « MODIFICATION · FICHE DE RÉCEPTION RCP… » / « MODIFICATION · BR… ». Bloc « Produits » (nombre de produits) qui regroupe les produits et « Ajouter un produit ». Bon de reprise : « Provenance » à côté des Documents (Pas de livraison, livraisons par jour / semaine / mois, ouverte sur la livraison choisie) ; ses produits s'ajoutent dans le bloc Produits (Reprendre / Tout reprendre)."}, '', ${pos})`);
+  await db.execute(sql`insert into dev_fields (form, section, field, required, rule, message, position) values ('anomaly', 'Liste', 'Récap par type d''anomalie', false, ${"Total « N fiches · montant · filtré sur « type » » entre la Fréquence et le tableau des types ; loupe = fiches de ce type sur la période du récap, affichées dans la liste juste en dessous."}, '', ${pos + 1})`);
+  await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v78', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");

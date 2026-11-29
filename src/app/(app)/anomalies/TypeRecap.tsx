@@ -25,7 +25,7 @@ function rangeOf(p: Period, today: string, from: string, to: string): [string, s
  * Récap par type d'anomalie : le changement de fréquence est calculé dans le navigateur (instantané),
  * le clic sur un type filtre le tableau / la liste en dessous.
  */
-export function TypeRecap({ items, types, today, typeFilter, baseQs, initialOpen }: { items: RecapItem[]; types: string[]; today: string; typeFilter: string; baseQs: Record<string, string>; initialOpen: boolean }) {
+export function TypeRecap({ items, types, today, typeFilter, baseQs, initialOpen, periodFilter }: { items: RecapItem[]; types: string[]; today: string; typeFilter: string; baseQs: Record<string, string>; initialOpen: boolean; periodFilter?: [string, string] | null }) {
   const { t, locale } = useI18n();
   const A = t.anomalies;
   const [p, setP] = useState<Period>("mois");
@@ -46,13 +46,13 @@ export function TypeRecap({ items, types, today, typeFilter, baseQs, initialOpen
     return { rows, total: rows.reduce((acc, [, v]) => ({ n: acc.n + v.n, amount: acc.amount + v.amount }), { n: 0, amount: 0 }) };
   }, [items, types, rFrom, rTo, q]);
   const typeHref = (ty: string) => `/anomalies?${new URLSearchParams({ ...baseQs, ...(ty ? { type: ty } : {}) })}`;
-  // « Détail » : la liste des fiches d'anomalie de ce type
-  const detailHref = (ty: string) => `/anomalies?${new URLSearchParams({ view: "liste", type: ty })}`;
+  // « Détail » (loupe) : les fiches de ce type sur la période du récap, dans la liste juste en dessous (ancre #liste)
+  const detailHref = (ty: string) => `/anomalies?${new URLSearchParams({ ...baseQs, type: ty, du: rFrom, au: rTo })}#liste`;
 
   return (
     <details open={initialOpen} className="group mb-4 rounded-xl border border-stone-200 bg-white">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm">
-        <span><strong>{A.typeRecap}</strong> · {total.n} {A.sheetsLabel} · {fmtMoney(total.amount, locale)}{typeFilter ? ` · ${A.filteredOn} « ${typeFilter} »` : ""}</span>
+        <strong>{A.typeRecap}</strong>
         <span className="text-stone-400 transition group-open:rotate-90">▸</span>
       </summary>
       <div className="space-y-3 border-t border-stone-100 p-3">
@@ -68,6 +68,8 @@ export function TypeRecap({ items, types, today, typeFilter, baseQs, initialOpen
           )}
           <span className="text-xs text-stone-500">{fmtDate(rFrom, locale)} → {fmtDate(rTo, locale)}</span>
         </div>
+        {/* Total de la période (et filtre en cours) : entre la fréquence et le tableau des types */}
+        <p className="text-sm font-medium text-stone-700">{total.n} {A.sheetsLabel} · {fmtMoney(total.amount, locale)}{typeFilter ? ` · ${A.filteredOn} « ${typeFilter} »` : ""}{periodFilter ? ` (${fmtDate(periodFilter[0], locale)} → ${fmtDate(periodFilter[1], locale)})` : ""}</p>
         <table className="table max-w-2xl text-sm">
           <thead><tr><th>{t.sheet.problemType}<div className="mt-1 max-w-56 font-normal"><FilterInput value={q} onChange={setQ} options={types} /></div></th><th className="text-right">{A.count}</th><th className="text-right">{A.amount}</th><th className="w-16 text-center">{A.detail}</th></tr></thead>
           <tbody>

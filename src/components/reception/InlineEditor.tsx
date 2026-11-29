@@ -12,6 +12,7 @@ import { MoneyInput } from "@/components/MoneyInput";
 import { UnitSelect } from "@/components/UnitSelect";
 import { appConfirm } from "@/components/Confirm";
 import { Icon } from "../Icon";
+import { OriginPicker, OriginProducts } from "./Origins";
 import { buildReservesText, detectedType, docsOf, lineFromProduct, needsDlc, toPayload } from "./helpers";
 
 const DEFAULT_UNITS = ["Pièce", "Kg", "Litre", "Sachet"];
@@ -115,7 +116,7 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
       <section className="card overflow-hidden ring-2 ring-amber-300">
         <div className={`flex flex-wrap items-start justify-between gap-4 px-5 py-4 text-white ${reprise ? "bg-gradient-to-r from-amber-600 to-amber-500" : "bg-gradient-to-r from-[#6b4226] to-[#8b5a3c]"}`}>
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-white/75">✎ {t.editReception.title} · {number}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-white/75">{t.editReception.title} · {reprise ? number : `${t.receptions.sheetLink} ${number}`}</p>
             {/* Fournisseur modifiable : liste des comptes fournisseurs (A-Z) ou nom libre */}
             <input className="mt-1 w-full max-w-md rounded-lg border-0 bg-white/95 px-2 py-1 text-xl font-bold text-stone-900" list="il-suppliers" value={d.supplierName}
               aria-label={t.common.supplier} onChange={(e) => changeSupplier(e.target.value)} />
@@ -126,7 +127,7 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
           <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-semibold">{t.receptions.inlineEditing}</span>
         </div>
 
-        <div className={`grid gap-px bg-stone-200 ${reprise ? "" : "sm:grid-cols-2"}`}>
+        <div className="grid gap-px bg-stone-200 sm:grid-cols-2">
           <div className={box}>
             <h2 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-stone-500"><Icon name="file" className="h-4 w-4" /> {t.receptions.documents}</h2>
             <div className="space-y-2">
@@ -146,6 +147,12 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
               )}
             </div>
           </div>
+          {/* Bon de reprise : à côté des documents, la ou les livraisons d'origine (mêmes champs que la saisie du bon) */}
+          {reprise && (
+            <div className={box}>
+              <OriginPicker draft={d} setDraft={setD} title={w.originShort} hint={w.originHintEdit} />
+            </div>
+          )}
           {!reprise && (
             <div className={box}>
               <h2 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-stone-500"><Icon name="truck" className="h-4 w-4" /> {t.receptions.delivery}</h2>
@@ -166,8 +173,11 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
         </div>
       </section>
 
-      {/* Produits : mêmes cartes que la fiche, avec les champs modifiables */}
-      <section className="space-y-3">
+      {/* Produits : un bloc qui regroupe les cartes de chaque produit (champs modifiables) */}
+      <section className="card space-y-3 p-4">
+        <h2 className="flex items-center justify-between gap-2 font-semibold"><span className="flex items-center gap-2"><Icon name="box" className="h-5 w-5 text-stone-500" /> {w.productsTitle}</span><span className="badge bg-stone-100 text-stone-700">{d.lines.filter((l) => l.productName.trim()).length}</span></h2>
+        {/* Bon de reprise : produits des livraisons d'origine, à ajouter dans le bloc */}
+        {reprise && <OriginProducts draft={d} setDraft={setD} catalog={catalog} />}
         {d.lines.map((l) => {
           const auto = !reprise && l.decision === "conform" && !l.refuseOn && !l.returnOn ? detectedType(l, catalog, t.anomalies.types, WEIGH_TYPE) : null;
           const motif = l.refuseOn || l.returnOn || l.decision === "refuse" || reprise;

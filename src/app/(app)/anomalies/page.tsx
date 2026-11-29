@@ -136,7 +136,10 @@ export default async function AnomaliesPage({ searchParams }: { searchParams: Pr
   const allTypes = await problemTypes(Object.entries(t.anomalies.types).filter(([k]) => k !== "quantity").map(([, v]) => v));
   const recapItems = active.map((x) => ({ d: parisDay(x.createdAt), k: typeOf(x), amt: num(x.claimedAmount) ?? 0 }));
   const typeFilter = one(sp.type) ?? "";
-  const shown = typeFilter ? active.filter((x) => typeOf(x) === typeFilter) : active;
+  // Loupe du récap : type + période du récap (du / au)
+  const du = one(sp.du) ?? ""; const au = one(sp.au) ?? "";
+  const period: [string, string] | null = /^\d{4}-\d{2}-\d{2}$/.test(du) && /^\d{4}-\d{2}-\d{2}$/.test(au) ? [du, au] : null;
+  const shown = active.filter((x) => (!typeFilter || typeOf(x) === typeFilter) && (!period || (parisDay(x.createdAt) >= period[0] && parisDay(x.createdAt) <= period[1])));
   return (
     <>
       <PageHeader title={t.anomalies.title}>
@@ -156,7 +159,8 @@ export default async function AnomaliesPage({ searchParams }: { searchParams: Pr
         />
       )}
       <DueBox rows={active.map(toRow)} />
-      <TypeRecap items={recapItems} types={allTypes} today={parisDay(new Date())} typeFilter={typeFilter} baseQs={view === "board" ? { view: "tableau" } : {}} initialOpen={!!typeFilter} />
+      <TypeRecap items={recapItems} types={allTypes} today={parisDay(new Date())} typeFilter={typeFilter} baseQs={view === "board" ? { view: "tableau" } : {}} initialOpen={!!typeFilter} periodFilter={period} />
+      <div id="liste" className="scroll-mt-4" />
       {view === "board" ? (
         <Kanban rows={shown.map(toRow)} canManage={can.manageAnomalies(user.role)} />
       ) : (

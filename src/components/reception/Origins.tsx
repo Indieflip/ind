@@ -54,7 +54,7 @@ function useOrigins(draft: Draft, params: Record<string, string> | null) {
 }
 
 /** Étape Livraison d'un bon de reprise : « Pas de livraison » ou une ou plusieurs livraisons du fournisseur, par jour / semaine / mois */
-export function OriginPicker({ draft, setDraft }: { draft: Draft; setDraft: (fn: (d: Draft) => Draft) => void }) {
+export function OriginPicker({ draft, setDraft, title, hint }: { draft: Draft; setDraft: (fn: (d: Draft) => Draft) => void; title?: string; hint?: string }) {
   const { t, locale } = useI18n();
   const R = t.returnSlip;
   const [mode, setMode] = useState<Mode>("week");
@@ -68,6 +68,14 @@ export function OriginPicker({ draft, setDraft }: { draft: Draft; setDraft: (fn:
   const inPeriod = (list ?? []).filter((o) => { const d = parisDay(o.date); return d >= iso(from) && d <= iso(to); });
   const shown = q.trim() ? inPeriod.filter((o) => matches(`${o.no} ${o.docs.join(" ")} ${o.lines.map((l) => l.name).join(" ")}`, q)) : inPeriod;
   const many = inPeriod.length > 10;
+  // Bon déjà enregistré (modification) : la période s'ouvre sur la première livraison d'origine choisie, une fois
+  const [jumped, setJumped] = useState(false);
+  useEffect(() => {
+    if (jumped || !list || !chosen.length) return;
+    const first = list.find((o) => o.id === chosen[0]);
+    setJumped(true);
+    if (first && !inPeriod.some((o) => o.id === first.id)) setAnchor(new Date(first.date));
+  }, [list, jumped, chosen, inPeriod]);
   const toggle = (id: number) => setDraft((d) => {
     const cur = chosenOrigins(d);
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
@@ -103,7 +111,7 @@ export function OriginPicker({ draft, setDraft }: { draft: Draft; setDraft: (fn:
   return (
     <section className="space-y-3 rounded-2xl border border-amber-200 bg-gradient-to-b from-amber-50 to-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 font-semibold"><span className="rounded-lg bg-amber-500 px-1.5 text-white">↩</span> {R.originTitle}</h3>
+        <h3 className="flex items-center gap-2 font-semibold"><span className="rounded-lg bg-amber-500 px-1.5 text-white">↩</span> {title ?? R.originTitle}</h3>
         <button type="button" onClick={() => setDraft((d) => ({ ...d, noReturnDoc: !d.noReturnDoc, ...(!d.noReturnDoc ? { originReceptionId: null, originExtraIds: [] } : {}) }))}
           className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${draft.noReturnDoc ? "border-stone-700 bg-stone-800 text-white" : "border-stone-300 bg-white text-stone-700"}`}>
           {draft.noReturnDoc ? "✓ " : ""}{R.noDelivery}
@@ -157,7 +165,7 @@ export function OriginPicker({ draft, setDraft }: { draft: Draft; setDraft: (fn:
                 })}
               </div>
             )}
-          <p className="text-xs text-stone-600">{chosen.length ? R.originHintStep2 : R.autoAnomaly}</p>
+          <p className="text-xs text-stone-600">{chosen.length ? hint ?? R.originHintStep2 : R.autoAnomaly}</p>
         </>
       )}
     </section>
