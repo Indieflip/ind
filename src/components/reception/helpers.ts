@@ -317,6 +317,7 @@ export function toPayload(d: Draft): ReceptionPayload {
         lot: l.lot.trim() || null,
         unitPrice: num(l.unitPrice),
         priceNotShown: !!l.priceNotShown,
+        extraAnomalies: (l.extraAnomalies ?? []).filter((x) => x.type.trim()),
         decision: l.decision ?? "conform",
         reason: l.reason || null,
         photos: l.photos,

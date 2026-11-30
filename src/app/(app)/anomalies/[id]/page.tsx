@@ -267,7 +267,7 @@ export default async function AnomalySheet({ params }: { params: Promise<{ id: s
             // Unité différente du Mercurial : simplement signalée sur la fiche, le prix enregistré est gardé
             return { productId: x.productId, name: x.name, qty: x.qty != null ? String(x.qty).replace(".", ",") : "", unit: canonUnit(x.unit ?? ""), price: x.price != null ? String(x.price).replace(".", ",") : "" };
           }),
-          blocks: (a.blocks ?? []).map((b) => ({ ...((b as { auto?: boolean }).auto ? { auto: true } : {}), problemType: b.problemType, description: b.description, items: b.items.map((x) => ({ productId: x.productId, name: x.name, qty: x.qty != null ? String(x.qty).replace(".", ",") : "", unit: canonUnit(x.unit ?? ""), price: x.price != null ? String(x.price).replace(".", ",") : "" })) })),
+          blocks: (a.blocks ?? []).map((b) => ({ ...((b as { auto?: boolean }).auto ? { auto: true } : {}), kind: (b as { kind?: "refus" | "retour" | null }).kind ?? null, problemType: b.problemType, description: b.description, items: b.items.map((x) => ({ productId: x.productId, name: x.name, qty: x.qty != null ? String(x.qty).replace(".", ",") : "", unit: canonUnit(x.unit ?? ""), price: x.price != null ? String(x.price).replace(".", ",") : "" })) })),
           problemType,
           productId,
           productName: a.productName ?? line?.productName ?? "",

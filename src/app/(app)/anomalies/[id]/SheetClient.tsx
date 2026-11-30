@@ -16,7 +16,7 @@ import { Thumbs } from "@/components/reception/PhotoButton";
 
 export interface Item { productId: number | null; name: string; qty: string; unit: string; price: string }
 /** Bloc « autre anomalie » de la fiche (en plus du bloc constaté) */
-export interface Block { problemType: string; description: string; items: Item[]; auto?: boolean }
+export interface Block { problemType: string; description: string; items: Item[]; auto?: boolean; kind?: "refus" | "retour" | null }
 interface Values {
   items: Item[];
   blocks: Block[];
@@ -117,7 +117,7 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
           ...(noFollowLine ? { followUp: [rest.followUp, noFollowLine].filter(Boolean).join("\n") } : {}),
           ...(amountFromItems ? { claimedAmount: itemsTotal ? itemsTotal.toFixed(2) : "" } : {}),
           items: items.map((x) => ({ productId: x.productId, name: x.name, qty: n(x.qty), unit: x.unit, price: n(x.price) })),
-          blocks: rest.blocks.map((b) => ({ ...(b.auto ? { auto: true } : {}), problemType: b.problemType, description: b.description, items: b.items.map((x) => ({ productId: x.productId, name: x.name, qty: n(x.qty), unit: x.unit, price: n(x.price) })) })),
+          blocks: rest.blocks.map((b) => ({ ...(b.auto ? { auto: true } : {}), ...(b.kind ? { kind: b.kind } : {}), problemType: b.problemType, description: b.description, items: b.items.map((x) => ({ productId: x.productId, name: x.name, qty: n(x.qty), unit: x.unit, price: n(x.price) })) })),
         });
         if (res?.ok) { setSaved(true); router.refresh(); }
         else setError(s.saveFailed);

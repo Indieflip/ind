@@ -225,6 +225,8 @@ export const receptionLines = pgTable(
     note: text("note"),
     /** Prix unitaire non indiqué sur le bon (case cochée à la saisie, simple information) */
     priceNotShown: boolean("price_not_shown").notNull().default(false),
+    /** Anomalies ajoutées à la main sur le produit (« + Anomalie ») en plus du motif : type + note */
+    extraAnomalies: jsonb("extra_anomalies").$type<{ type: string; note: string }[]>(),
     /** Boutons « Refus » et « Retour » du produit (indépendants) : quantité et unité de chacun */
     refuseQty: numeric("refuse_qty", { precision: 12, scale: 3 }),
     refuseUnit: text("refuse_unit"),

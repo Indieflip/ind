@@ -52,7 +52,7 @@ export async function updateAnomalyAction(
     stage?: string; resolution?: string; mode?: string; claimedAmount?: string; creditNumber?: string; creditDate?: string; creditKind?: string; docDate?: string; waitingFor?: string;
     problemType?: string; productId?: number | null; note?: string;
     items?: { productId: number | null; name: string; qty: number | null; unit: string; price: number | null }[];
-    blocks?: { auto?: boolean; problemType: string; description: string; items: { productId: number | null; name: string; qty: number | null; unit: string; price: number | null }[] }[];
+    blocks?: { auto?: boolean; kind?: "refus" | "retour" | null; problemType: string; description: string; items: { productId: number | null; name: string; qty: number | null; unit: string; price: number | null }[] }[];
   },
 ) {
   await assertUser(can.manageAnomalies);
@@ -88,7 +88,7 @@ export async function updateAnomalyAction(
       .map((x) => ({ productId: x.productId ?? null, name: String(x.name ?? "").trim().slice(0, 300), qty: x.qty != null && Number.isFinite(x.qty) ? x.qty : null, unit: String(x.unit ?? "").trim().slice(0, 30), price: x.price != null && Number.isFinite(x.price) ? x.price : null }))
       .filter((x) => x.name).slice(0, 100);
     const blocks = data.blocks
-      .map((b) => ({ ...(b.auto ? { auto: true } : {}), problemType: String(b.problemType ?? "").trim().slice(0, 100), description: String(b.description ?? "").trim().slice(0, 2000), items: cleanItems(b.items ?? []) }))
+      .map((b) => ({ ...(b.auto ? { auto: true } : {}), ...(b.kind === "refus" || b.kind === "retour" ? { kind: b.kind } : {}), problemType: String(b.problemType ?? "").trim().slice(0, 100), description: String(b.description ?? "").trim().slice(0, 2000), items: cleanItems(b.items ?? []) }))
       .filter((b) => b.problemType || b.description || b.items.length)
       .slice(0, 20);
     set.blocks = blocks.length ? blocks : null;

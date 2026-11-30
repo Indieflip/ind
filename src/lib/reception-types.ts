@@ -61,6 +61,8 @@ export interface DraftLine {
   unitPrice: string;
   /** Prix non indiqué sur le bon (soit un prix, soit cette case) */
   priceNotShown?: boolean;
+  /** « + Anomalie » : anomalies en plus sur le produit (type + note) */
+  extraAnomalies?: { type: string; note: string }[];
   mercurialPrice: number | null;
   mercurialMin?: number | null;
   priceLocked?: boolean;
@@ -181,6 +183,7 @@ export interface ReceptionPayload {
     lot: string | null;
     unitPrice: number | null;
     priceNotShown?: boolean;
+    extraAnomalies?: { type: string; note: string }[];
     decision: Decision;
     reason: string | null;
     photos: string[];

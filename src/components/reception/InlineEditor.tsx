@@ -231,18 +231,19 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
                     <div className="grid grid-cols-3 gap-1">
                       {/* Refus (produit entier ou une quantité) : ancien statut « Refus » compris */}
                       <button type="button" onClick={() => setLine(l.key, l.refuseOn || l.decision === "refuse" ? { refuseOn: false, decision: "conform", decisionManual: true } : { refuseOn: true, refuseQty: l.refuseQty || l.qtyOrdered || l.qtyReceived, refuseUnit: l.refuseUnit || l.unit, reason: l.reason || detected[0] || "" })}
-                        className={`rounded-lg border px-1 py-1.5 text-xs font-semibold ${l.refuseOn || l.decision === "refuse" ? "border-red-500 bg-red-50 text-red-800" : "border-stone-300 bg-white text-stone-500"}`}>⛔ {t.decision.refuse}</button>
+                        className={`rounded-lg border px-1 py-1.5 text-xs font-semibold ${l.refuseOn || l.decision === "refuse" ? "border-red-600 bg-red-600 text-white" : "border-red-300 bg-red-50 text-red-700"}`}>⛔ {t.decision.refuse}</button>
                       <button type="button" onClick={() => setLine(l.key, l.returnOn ? { returnOn: false } : { returnOn: true, returnQty: l.returnQty || l.qtyOrdered || l.qtyReceived, returnUnit: l.returnUnit || l.unit, reason: l.reason || detected[0] || "" })}
-                        className={`rounded-lg border px-1 py-1.5 text-xs font-semibold ${l.returnOn ? "border-orange-500 bg-orange-100 text-orange-800" : "border-orange-200 bg-orange-50 text-orange-700"}`}>↩ {w.returnBtn}</button>
-                      <button type="button" disabled={!!(motif || auto)} onClick={() => setLine(l.key, l.typeManual ? { typeManual: false, reason: "" } : { typeManual: true })}
-                        className={`rounded-lg border px-1 py-1.5 text-xs font-semibold disabled:opacity-40 ${l.typeManual ? "border-yellow-500 bg-yellow-100 text-yellow-900" : "border-yellow-300 bg-yellow-50 text-yellow-800"}`}>+ {w.addAnomaly}</button>
+                        className={`rounded-lg border px-1 py-1.5 text-xs font-semibold ${l.returnOn ? "border-orange-500 bg-orange-500 text-white" : "border-orange-300 bg-orange-50 text-orange-700"}`}>↩ {w.returnBtn}</button>
+                      {/* + Anomalie : ajoute une anomalie (la 1re dans le champ Type d'anomalie, les suivantes en plus, chacune un bloc de la fiche d'anomalie) */}
+                      <button type="button" onClick={() => setLine(l.key, !motif && !auto && !l.typeManual ? { typeManual: true } : { extraAnomalies: [...(l.extraAnomalies ?? []), { type: "", note: "" }] })}
+                        className="rounded-lg border border-yellow-300 bg-yellow-50 px-1 py-1.5 text-xs font-semibold text-yellow-800 hover:bg-yellow-100">+ {w.addAnomaly}</button>
                     </div>
                   </div>
                 )}
               </div>
               {/* Bloc « Anomalie » du produit : tout ce qui concerne l'anomalie au même endroit —
                   anomalies détectées en direct, Refus / Retour (quantité + unité), « + Anomalie », type d'anomalie et indication */}
-              {!reprise ? ((motif || auto || l.typeManual || detected.length > 0) && (
+              {!reprise ? ((motif || auto || l.typeManual || detected.length > 0 || (l.extraAnomalies ?? []).length > 0) && (
                 <div className="mt-3 space-y-2.5 rounded-xl border border-orange-300 bg-orange-50/50 p-3">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs font-bold uppercase tracking-wide text-stone-600">⚠ {w.anomalyBlock}</span>
@@ -270,6 +271,19 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
                       <span className="mt-0.5 block text-[11px] text-orange-700">{typeValue ? w.anomalyOnSave : w.anomalyPickType}</span>
                     </label>
                   ) : null}
+                  {/* Anomalies ajoutées en plus (« + Anomalie ») : type + note, retirables */}
+                  {(l.extraAnomalies ?? []).map((x, xi) => (
+                    <div key={xi} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-lg border border-yellow-300 bg-yellow-50/70 p-2">
+                      <label>{label(`${w.anomalyType} ${xi + 2}`)}
+                        <select className="input bg-white py-1.5" value={x.type} onChange={(e) => setLine(l.key, { extraAnomalies: (l.extraAnomalies ?? []).map((y, j) => (j === xi ? { ...y, type: e.target.value } : y)) })}>
+                          <option value="">—</option>
+                          {reasons.filter((r) => r !== t.anomalies.types.missing_bl).map((r) => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                      </label>
+                      <label>{label(w.note)}<input className="input bg-white py-1.5" value={x.note} onChange={(e) => setLine(l.key, { extraAnomalies: (l.extraAnomalies ?? []).map((y, j) => (j === xi ? { ...y, note: e.target.value } : y)) })} /></label>
+                      <button type="button" className="btn-ghost p-1.5 text-stone-400 hover:text-red-600" aria-label={t.common.delete} onClick={() => setLine(l.key, { extraAnomalies: (l.extraAnomalies ?? []).filter((_, j) => j !== xi) })}><Icon name="trash" className="h-4 w-4" /></button>
+                    </div>
+                  ))}
                 </div>
               )) : (
                 <label className="mt-2 block">{label(t.returnSlip.reasonTitle)}

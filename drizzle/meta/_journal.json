@@ -316,6 +316,13 @@
       "when": 1795859261999,
       "tag": "0044_anomaly_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796000000000,
+      "tag": "0045_line_extra_anomalies",
+      "breakpoints": true
     }
   ]
 }

@@ -30,6 +30,7 @@ const lineSchema = z.object({
   lot: z.string().max(120).nullable(),
   unitPrice: z.number().nullable(),
   priceNotShown: z.boolean().optional(),
+  extraAnomalies: z.array(z.object({ type: z.string().max(100), note: z.string().max(1000) })).max(10).optional(),
   decision: z.enum(["conform", "reserve", "refuse"]),
   reason: z.string().max(60).nullable(),
   photos: z.array(z.string().max(2000)).max(10),
@@ -399,6 +400,7 @@ async function writeContent(
         document: l.document || null,
         note: l.note || null,
         priceNotShown: !!l.priceNotShown,
+        extraAnomalies: (l.extraAnomalies ?? []).filter((x) => x.type.trim()).length ? (l.extraAnomalies ?? []).filter((x) => x.type.trim()) : null,
         refuseQty: l.refuseQty != null ? String(l.refuseQty) : null,
         refuseUnit: l.refuseUnit || null,
         returnQty: l.returnQty != null ? String(l.returnQty) : null,
@@ -469,6 +471,19 @@ async function writeContent(
         items: [{ productId, name: l.productName, qty: null, unit: l.unit, price: l.unitPrice }],
         photoUrl: l.photos[0] ?? null, createdBy: user.id, createdAt: date,
       });
+    }
+    // « + Anomalie » : anomalies ajoutées à la main sur le produit (regroupées ensuite dans la fiche d'anomalie, un bloc chacune)
+    if (!reprise && !keep.products.has(l.productName.toLowerCase())) {
+      for (const x of (l.extraAnomalies ?? []).filter((e) => e.type.trim())) {
+        await tx.insert(schema.anomalies).values({
+          receptionId: recId, lineId: line.id, supplierId, supplierName, productName: l.productName, productId,
+          nature: natureOf(l.categoryId), reference: lineRef(l),
+          type: reasonToAnomaly[x.type] ?? typeOfLabel(x.type, t) ?? "other", problemType: motifLabel(x.type, t),
+          description: x.note.trim() || motifLabel(x.type, t),
+          items: [{ productId, name: l.productName, qty: null, unit: l.unit, price: l.unitPrice }],
+          createdBy: user.id, createdAt: date,
+        });
+      }
     }
     // Prix non indiqué sur le bon et pas de prix du Mercurial pour cette unité : anomalie « Prix » en attente de « Vérifier la facture »
     if (!reprise && l.priceNotShown && l.unitPrice == null && l.decision === "conform" && !keep.products.has(l.productName.toLowerCase())) {
@@ -938,7 +953,7 @@ async function groupReceptionAnomalies(tx: Tx, receptionId: number, t: ReturnTyp
   const autoWait = (a: (typeof all)[number]) => a.stage === "en_attente" && a.waitingFor === "facturation";
   const followed = (a: (typeof all)[number]) => (a.status !== "open" && !autoWait(a)) || !!a.followUp || !!a.nextActionAt || (!!a.result && !(autoWait(a) && a.result === "en_cours")) || !!a.consolidatedAt || !!a.lastActionAt || (a.stage !== "a_traiter" && a.type !== "missing_bl" && !autoWait(a));
   const apart = (a: (typeof all)[number]) => a.source === "weigh" || a.source === "file";
-  type Blk = NonNullable<(typeof all)[number]["blocks"]>[number] & { auto?: boolean };
+  type Blk = NonNullable<(typeof all)[number]["blocks"]>[number] & { auto?: boolean; kind?: "refus" | "retour" };
   const bl = all.find((a) => a.type === "missing_bl");
   // Fiche d'accueil : BL manquant, sinon une fiche qui a déjà des blocs automatiques, sinon la 1re fiche non suivie
   const candidates = all.filter((a) => a.type !== "missing_bl" && !apart(a));
@@ -952,8 +967,15 @@ async function groupReceptionAnomalies(tx: Tx, receptionId: number, t: ReturnTyp
     problemType: a.problemType || t.anomalies.types[a.type],
     description: a.description ?? "",
     items: a.items?.length ? a.items : a.productName ? [{ productId: a.productId, name: a.productName, qty: null, unit: "", price: null }] : [],
+    // Refus / Retour saisis sur le produit : repris sur le bloc
+    ...(/^refus/i.test(a.description ?? "") ? { kind: "refus" as const } : /^retour/i.test(a.description ?? "") ? { kind: "retour" as const } : {}),
     auto: true,
   }));
+  // Refus / Retour indiqué à la main sur un bloc automatique : gardé au recalcul (même type, même produit)
+  for (const nb of autoBlocks) {
+    const ob = oldBlocks.find((o) => o.auto && o.kind && o.problemType === nb.problemType && o.items[0]?.name === nb.items[0]?.name);
+    if (ob && !nb.kind) nb.kind = ob.kind;
+  }
   const blocks = [...oldBlocks.filter((b) => !b.auto), ...autoBlocks];
   const nk = (x: string | null | undefined) => (x ?? "").trim().replace(/\s+/g, " ").toLowerCase();
   const set: Partial<typeof schema.anomalies.$inferInsert> = { blocks: blocks.length ? blocks : null };
