@@ -369,7 +369,6 @@ export default async function ReceptionDetail({ params, searchParams }: { params
                       <span className={`badge mr-1.5 ${ORIGIN_STYLES[anomalyOrigin(a)]}`}>{t.anomalies.origins[anomalyOrigin(a)]}</span>
                       {/* Étiquettes des anomalies de la fiche (principale + blocs) */}
                       {[a.type === "missing_bl" ? null : a.problemType || t.anomalies.types[a.type], ...(a.blocks ?? []).map((b) => b.problemType)].filter(Boolean).map((x, i) => <span key={i} className="badge mr-1 bg-rose-50 text-rose-800 ring-1 ring-rose-200">{x}</span>)}
-                      →
                     </Link>
                     <p className="text-stone-600">{a.description}</p>
                     <AnomalyActionField id={a.id} initial={a.followUp ?? ""} editable={can.manageAnomalies(user.role) && !a.consolidatedAt} label={t.receptions.actions} saveLabel={t.common.save} savedLabel={t.receptions.actionSaved} />

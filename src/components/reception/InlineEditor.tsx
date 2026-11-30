@@ -14,7 +14,8 @@ import { appConfirm } from "@/components/Confirm";
 import { Icon } from "../Icon";
 import { OriginPicker, OriginProducts } from "./Origins";
 import { unitName } from "@/lib/units";
-import { buildReservesText, detectedType, docsOf, lineFromProduct, needsDlc, toPayload } from "./helpers";
+import { DetectedChips } from "./DetectedChips";
+import { buildReservesText, detectedType, detectedTypes, docsOf, lineFromProduct, needsDlc, toPayload } from "./helpers";
 
 const DEFAULT_UNITS = ["Pièce", "Kg", "Litre", "Sachet"];
 
@@ -183,6 +184,7 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
           const auto = !reprise && l.decision === "conform" && !l.refuseOn && !l.returnOn ? detectedType(l, catalog, t.anomalies.types, WEIGH_TYPE) : null;
           const motif = l.refuseOn || l.returnOn || l.decision === "refuse" || reprise;
           const typeValue = l.reason || (auto ?? "");
+          const detected = reprise ? [] : detectedTypes(l, catalog, t.anomalies.types, WEIGH_TYPE, d.truckTemp);
           return (
             <article key={l.key} id={`il-${l.key}`} className={`card scroll-mt-24 border-l-4 p-4 ${l.decision === "refuse" ? "border-l-red-500" : reprise ? "border-l-amber-400" : "border-l-emerald-500"}`}>
               <div className="mb-2 flex items-start justify-between gap-2">
@@ -217,6 +219,7 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
                     }} /> {w.priceNotShown}
                   </label>
                   {!reprise && !l.unitPrice.trim() && !l.priceNotShown && <span className="block text-[11px] font-semibold text-red-700">⚠ {w.priceMissingShort}</span>}
+                  {/* Pas de prix du Mercurial pour cette unité : la fiche d'anomalie aura un bloc « Prix » en attente de « Vérifier la facture » */}
                   {l.priceNotShown && !l.unitPrice.trim() && <span className="block text-[11px] font-semibold text-amber-700">{w.seeInvoicingUnit}</span>}
                 </div>
                 {!reprise && <label>{label(w.temperature)}<input className="input py-1.5" inputMode="decimal" value={l.temperature} onChange={(e) => setLine(l.key, { temperature: e.target.value })} /></label>}
@@ -224,61 +227,59 @@ export function InlineEditor({ id, initialDraft, number }: { id: number; initial
                 <label>{label(w.lot)}<input className="input py-1.5" value={l.lot} onChange={(e) => setLine(l.key, { lot: e.target.value })} /></label>
                 {!reprise && (
                   <div>{label(t.common.status)}
-                    <div className="grid grid-cols-2 gap-1">
-                      {(["conform", "refuse"] as const).map((v) => (
-                        <button key={v} type="button" onClick={() => setLine(l.key, { decision: v, decisionManual: true })}
-                          className={`rounded-lg border px-1 py-1.5 text-xs font-semibold ${l.decision === v ? (v === "conform" ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-red-500 bg-red-50 text-red-800") : "border-stone-300 bg-white text-stone-500"}`}>{v === "conform" ? w.accepted : t.decision.refuse}</button>
-                      ))}
+                    {/* Sous le statut, même format : Refus (quantité), Retour, + Anomalie ; le motif est pré-rempli avec l'anomalie détectée */}
+                    <div className="grid grid-cols-3 gap-1">
+                      {/* Refus (produit entier ou une quantité) : ancien statut « Refus » compris */}
+                      <button type="button" onClick={() => setLine(l.key, l.refuseOn || l.decision === "refuse" ? { refuseOn: false, decision: "conform", decisionManual: true } : { refuseOn: true, refuseQty: l.refuseQty || l.qtyOrdered || l.qtyReceived, refuseUnit: l.refuseUnit || l.unit, reason: l.reason || detected[0] || "" })}
+                        className={`rounded-lg border px-1 py-1.5 text-xs font-semibold ${l.refuseOn || l.decision === "refuse" ? "border-red-500 bg-red-50 text-red-800" : "border-stone-300 bg-white text-stone-500"}`}>⛔ {t.decision.refuse}</button>
+                      <button type="button" onClick={() => setLine(l.key, l.returnOn ? { returnOn: false } : { returnOn: true, returnQty: l.returnQty || l.qtyOrdered || l.qtyReceived, returnUnit: l.returnUnit || l.unit, reason: l.reason || detected[0] || "" })}
+                        className={`rounded-lg border px-1 py-1.5 text-xs font-semibold ${l.returnOn ? "border-orange-500 bg-orange-100 text-orange-800" : "border-orange-200 bg-orange-50 text-orange-700"}`}>↩ {w.returnBtn}</button>
+                      <button type="button" disabled={!!(motif || auto)} onClick={() => setLine(l.key, l.typeManual ? { typeManual: false, reason: "" } : { typeManual: true })}
+                        className={`rounded-lg border px-1 py-1.5 text-xs font-semibold disabled:opacity-40 ${l.typeManual ? "border-yellow-500 bg-yellow-100 text-yellow-900" : "border-yellow-300 bg-yellow-50 text-yellow-800"}`}>+ {w.addAnomaly}</button>
                     </div>
-                    {/* « + Anomalie » : fait apparaître le Type d'anomalie (la fiche d'anomalie est créée à l'enregistrement) */}
-                    {!motif && !auto && !l.typeManual && (
-                      <button type="button" onClick={() => setLine(l.key, { typeManual: true })}
-                        className="mt-1 w-full rounded-lg border border-orange-300 bg-orange-50 px-1 py-1 text-xs font-semibold text-orange-800 hover:bg-orange-100">+ {w.addAnomaly}</button>
-                    )}
                   </div>
                 )}
               </div>
-              {/* Refus / Retour : boutons ; activés, ils font apparaître Quantité + Unité (pré-remplies) et le motif juste dessous */}
-              {!reprise && (
-                <div className="mt-3">
-                  <div className="grid grid-cols-2">
-                    <button type="button" onClick={() => setLine(l.key, l.refuseOn ? { refuseOn: false } : { refuseOn: true, refuseQty: l.refuseQty || l.qtyOrdered || l.qtyReceived, refuseUnit: l.refuseUnit || l.unit })}
-                      className={`rounded-tl-lg border border-b-0 px-2 py-1.5 text-sm font-semibold ${l.refuseOn ? "border-red-600 bg-red-600 text-white" : "border-stone-200 bg-stone-50 text-stone-500"}`}>⛔ {t.decision.refuse}</button>
-                    <button type="button" onClick={() => setLine(l.key, l.returnOn ? { returnOn: false } : { returnOn: true, returnQty: l.returnQty || l.qtyOrdered || l.qtyReceived, returnUnit: l.returnUnit || l.unit })}
-                      className={`rounded-tr-lg border border-b-0 px-2 py-1.5 text-sm font-semibold ${l.returnOn ? "border-amber-500 bg-amber-500 text-white" : "border-stone-200 bg-stone-50 text-stone-500"}`}>↩ {w.returnBtn}</button>
+              {/* Bloc « Anomalie » du produit : tout ce qui concerne l'anomalie au même endroit —
+                  anomalies détectées en direct, Refus / Retour (quantité + unité), « + Anomalie », type d'anomalie et indication */}
+              {!reprise ? ((motif || auto || l.typeManual || detected.length > 0) && (
+                <div className="mt-3 space-y-2.5 rounded-xl border border-orange-300 bg-orange-50/50 p-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-bold uppercase tracking-wide text-stone-600">⚠ {w.anomalyBlock}</span>
+                    <DetectedChips line={l} catalog={catalog} truckTemp={d.truckTemp} inline />
                   </div>
-                  <div className={`space-y-2 rounded-b-lg border p-2.5 ${l.refuseOn ? "border-red-600 bg-red-50" : l.returnOn ? "border-amber-500 bg-amber-50" : "border-stone-200 bg-white"}`}>
-                    {l.refuseOn || l.returnOn ? (
-                      <>
-                        {l.refuseOn && (
-                          <div className="grid grid-cols-2 gap-2">
-                            <label>{label(`${t.decision.refuse} · ${w.returnQty}`)}<input className="input py-1.5" inputMode="decimal" value={l.refuseQty ?? ""} onChange={(e) => setLine(l.key, { refuseQty: e.target.value })} /></label>
-                            <label>{label(t.common.unit)}<UnitSelect className="input py-1.5" value={l.refuseUnit || l.unit} units={units} onChange={(u) => setLine(l.key, { refuseUnit: u })} /></label>
-                          </div>
-                        )}
-                        {l.returnOn && (
-                          <div className="grid grid-cols-2 gap-2">
-                            <label>{label(`${w.returnBtn} · ${w.returnQty}`)}<input className="input py-1.5" inputMode="decimal" value={l.returnQty ?? ""} onChange={(e) => setLine(l.key, { returnQty: e.target.value })} /></label>
-                            <label>{label(t.common.unit)}<UnitSelect className="input py-1.5" value={l.returnUnit || l.unit} units={units} onChange={(u) => setLine(l.key, { returnUnit: u })} /></label>
-                          </div>
-                        )}
-                      </>
-                    ) : <p className="text-xs text-stone-400">{w.refuseReturnIdle}</p>}
-                  </div>
+                  {l.refuseOn && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <label>{label(`${t.decision.refuse} · ${w.returnQty}`)}<input className="input py-1.5" inputMode="decimal" value={l.refuseQty ?? ""} onChange={(e) => setLine(l.key, { refuseQty: e.target.value })} /></label>
+                      <label>{label(t.common.unit)}<UnitSelect className="input py-1.5" value={l.refuseUnit || l.unit} units={units} onChange={(u) => setLine(l.key, { refuseUnit: u })} /></label>
+                    </div>
+                  )}
+                  {l.returnOn && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <label>{label(`${w.returnBtn} · ${w.returnQty}`)}<input className="input py-1.5" inputMode="decimal" value={l.returnQty ?? ""} onChange={(e) => setLine(l.key, { returnQty: e.target.value })} /></label>
+                      <label>{label(t.common.unit)}<UnitSelect className="input py-1.5" value={l.returnUnit || l.unit} units={units} onChange={(u) => setLine(l.key, { returnUnit: u })} /></label>
+                    </div>
+                  )}
+                  {(motif || auto || l.typeManual) ? (
+                    <label className="block">{label(motif ? w.chooseReason : w.anomalyType)}
+                      <select className="input border-orange-300 bg-white py-1.5" value={typeValue} onChange={(e) => setLine(l.key, { reason: e.target.value, typeManual: !motif })}>
+                        <option value="">—</option>
+                        {[...new Set([...(motif || auto ? reasons : reasons.filter((x) => x !== t.anomalies.types.missing_bl && x !== WEIGH_TYPE)), ...(typeValue ? [typeValue] : [])])].map((r) => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                      {/* Indication */}
+                      <span className="mt-0.5 block text-[11px] text-orange-700">{typeValue ? w.anomalyOnSave : w.anomalyPickType}</span>
+                    </label>
+                  ) : null}
                 </div>
+              )) : (
+                <label className="mt-2 block">{label(t.returnSlip.reasonTitle)}
+                  <select className="input py-1.5" value={typeValue} onChange={(e) => setLine(l.key, { reason: e.target.value })}>
+                    <option value="">—</option>
+                    {[...new Set([...reasons, ...(typeValue ? [typeValue] : [])])].map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                </label>
               )}
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {(motif || auto || l.typeManual) && (
-                  <label>{label(motif ? (reprise ? t.returnSlip.reasonTitle : w.chooseReason) : w.anomalyType)}
-                    <select className={`input py-1.5 ${motif ? "" : "border-orange-300 bg-orange-50"}`} value={typeValue} onChange={(e) => setLine(l.key, { reason: e.target.value, typeManual: !motif })}>
-                      <option value="">—</option>
-                      {[...new Set([...(motif || auto ? reasons : reasons.filter((x) => x !== t.anomalies.types.missing_bl && x !== WEIGH_TYPE)), ...(typeValue ? [typeValue] : [])])].map((r) => <option key={r} value={r}>{r}</option>)}
-                    </select>
-                    {!motif && !auto && l.typeManual && <span className="mt-0.5 block text-[11px] text-orange-700">{typeValue ? w.anomalyOnSave : w.anomalyPickType}</span>}
-                  </label>
-                )}
-                <label className={motif || auto || l.typeManual ? "" : "sm:col-span-2"}>{label(w.note)}<input className="input py-1.5" value={l.note ?? ""} onChange={(e) => setLine(l.key, { note: e.target.value })} /></label>
-              </div>
+              <label className="mt-2 block">{label(w.note)}<input className="input py-1.5" value={l.note ?? ""} onChange={(e) => setLine(l.key, { note: e.target.value })} /></label>
             </article>
           );
         })}

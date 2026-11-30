@@ -470,6 +470,17 @@ async function writeContent(
         photoUrl: l.photos[0] ?? null, createdBy: user.id, createdAt: date,
       });
     }
+    // Prix non indiqué sur le bon et pas de prix du Mercurial pour cette unité : anomalie « Prix » en attente de « Vérifier la facture »
+    if (!reprise && l.priceNotShown && l.unitPrice == null && l.decision === "conform" && !keep.products.has(l.productName.toLowerCase())) {
+      await tx.insert(schema.anomalies).values({
+        receptionId: recId, lineId: line.id, supplierId, supplierName, productName: l.productName, productId,
+        nature: natureOf(l.categoryId), reference: lineRef(l), type: "price", problemType: t.anomalies.types.price,
+        description: t.anomalies.priceToCheck,
+        items: [{ productId, name: l.productName, qty: l.qtyReceived ?? l.qtyOrdered, unit: l.unit, price: null }],
+        stage: "en_attente", ...legacyOf("en_attente", null), waitingFor: "facturation",
+        createdBy: user.id, createdAt: date,
+      });
+    }
     // Bon de reprise : produit repris par le fournisseur → fiche d'anomalie « Retour marchandise », en attente d'avoir.
     // Produit déjà en anomalie sur la livraison d'origine : cette fiche est mise à jour (note datée) au lieu d'en créer une autre.
     if (reprise) {
@@ -691,7 +702,9 @@ export async function updateReception(id: number, p: Payload, user: SessionUser)
     const anomalies = await tx.select().from(schema.anomalies).where(eq(schema.anomalies.receptionId, id));
     const keep = { products: new Set<string>(), hygiene: false, missingBl: false, locked: new Set<number>(), truck: false };
     // Une anomalie déjà suivie (action, relance, résultat, consolidation) n'est jamais recréée ni supprimée
-    const touched = (a: (typeof anomalies)[number]) => a.stage !== "a_traiter" || a.status !== "open" || !!a.followUp || !!a.nextActionAt || !!a.result || !!a.consolidatedAt || !!a.lastActionAt;
+    // (« En attente » de « Vérifier la facture » posé automatiquement : pas encore suivie)
+    const autoWait = (a: (typeof anomalies)[number]) => a.stage === "en_attente" && a.waitingFor === "facturation";
+    const touched = (a: (typeof anomalies)[number]) => (!autoWait(a) && (a.stage !== "a_traiter" || a.status !== "open")) || !!a.followUp || !!a.nextActionAt || (!!a.result && !(autoWait(a) && a.result === "en_cours")) || !!a.consolidatedAt || !!a.lastActionAt;
     // BL manquant : gardée (et mise à jour) tant que la case est cochée ou que la fiche n'a pas de document ;
     // case décochée : retirée si personne ne l'a encore suivie
     const wantBl = !!p.missingBl || (!rec.importedFrom && !p.blNumber?.trim() && p.blPhotos.length === 0);
@@ -922,7 +935,8 @@ async function groupReceptionAnomalies(tx: Tx, receptionId: number, t: ReturnTyp
   const rec = await tx.query.receptions.findFirst({ where: eq(schema.receptions.id, receptionId), columns: { kind: true, importedFrom: true } });
   if (!rec || rec.kind === "reprise" || rec.importedFrom) return;
   const all = await tx.select().from(schema.anomalies).where(eq(schema.anomalies.receptionId, receptionId)).orderBy(asc(schema.anomalies.id));
-  const followed = (a: (typeof all)[number]) => a.status !== "open" || !!a.followUp || !!a.nextActionAt || !!a.result || !!a.consolidatedAt || !!a.lastActionAt || (a.stage !== "a_traiter" && a.type !== "missing_bl");
+  const autoWait = (a: (typeof all)[number]) => a.stage === "en_attente" && a.waitingFor === "facturation";
+  const followed = (a: (typeof all)[number]) => (a.status !== "open" && !autoWait(a)) || !!a.followUp || !!a.nextActionAt || (!!a.result && !(autoWait(a) && a.result === "en_cours")) || !!a.consolidatedAt || !!a.lastActionAt || (a.stage !== "a_traiter" && a.type !== "missing_bl" && !autoWait(a));
   const apart = (a: (typeof all)[number]) => a.source === "weigh" || a.source === "file";
   type Blk = NonNullable<(typeof all)[number]["blocks"]>[number] & { auto?: boolean };
   const bl = all.find((a) => a.type === "missing_bl");
@@ -960,6 +974,8 @@ async function groupReceptionAnomalies(tx: Tx, receptionId: number, t: ReturnTyp
     own = items.length && items.every((x) => x.qty != null && x.price != null) ? items.reduce((s, x) => s + x.qty! * x.price!, 0)
       : host.claimedAmount != null ? Number(host.claimedAmount) - blocksSum(oldBlocks) : null;
   }
+  // Un bloc en attente de « Vérifier la facture » (ex. prix à vérifier) : la fiche passe « En attente » de « Vérifier la facture »
+  if (fold.some(autoWait) && host.stage === "a_traiter" && !followed(host)) Object.assign(set, { stage: "en_attente", ...legacyOf("en_attente", null), waitingFor: "facturation" });
   const total = own != null ? own + blocksSum(blocks) : null;
   set.claimedAmount = total != null ? String(Math.round(total * 100) / 100) : host.claimedAmount;
   await tx.update(schema.anomalies).set(set).where(eq(schema.anomalies.id, host.id));

@@ -166,6 +166,32 @@ export function detectedType(line: DraftLine, catalog: Catalog | undefined, labe
   return first.startsWith("temp") || first === "truck_over" ? labels.temperature : first.startsWith("dlc") ? labels.dlc : first === "qty_more" ? (kg ? weighType : SUPPLIER_ERROR_TYPE) : labels.missing;
 }
 
+/**
+ * Toutes les anomalies détectées en direct sur un produit (affichées sur son bloc pendant la saisie) :
+ * quantité manquante / en trop, écart de pesée (au kg, au-delà de 10 g ou 0,10 €), température, DLC,
+ * prix bloqué non respecté, hausse de prix de 10 % ou plus. Refus / Retour : gérés par leurs boutons.
+ */
+export function detectedTypes(line: DraftLine, catalog: Catalog | undefined, labels: { temperature: string; dlc: string; missing: string; locked_price: string; price: string }, weighType: string, truckTemp?: string): string[] {
+  if (!line.productName.trim()) return [];
+  const kg = (line.unit || "").toLowerCase() === "kg";
+  const out: string[] = [];
+  const issues = evaluate(line, catalog, truckTemp).issues;
+  if (issues.some((i) => i.startsWith("temp") && i !== "temp_missing" && i !== "temp_limit") || issues.includes("truck_over")) out.push(labels.temperature);
+  if (issues.some((i) => i.startsWith("dlc") && i !== "dlc_short")) out.push(labels.dlc);
+  const o = num(line.qtyOrdered), q = num(line.qtyReceived);
+  if (o != null && q != null && o !== q) {
+    if (kg) {
+      // Pesée : écart au-delà de la marge (10 g ou 0,10 €)
+      const gap = Math.abs(o - q), price = num(line.unitPrice);
+      if (gap > 0.01 && (price == null || gap * price > 0.1)) out.push(weighType);
+    } else out.push(q > o ? SUPPLIER_ERROR_TYPE : labels.missing);
+  }
+  const pc = priceCheck(line);
+  if (pc.kind === "locked") out.push(labels.locked_price);
+  else if (pc.kind === "increase" && pc.pct >= 10) out.push(labels.price);
+  return out;
+}
+
 export function priceCheck(line: DraftLine) {
   return checkPrice(num(line.unitPrice), { min: line.mercurialMin ?? null, max: line.mercurialPrice, locked: !!line.priceLocked });
 }

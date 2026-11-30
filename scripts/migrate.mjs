@@ -1964,6 +1964,14 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v8
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v84', '1') on conflict (key) do nothing`);
 }
 
+// Dev : bloc Anomalie du produit (modification), prix à vérifier, une fois
+if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v85'`)).rows.length) {
+  const pos = Number((await db.execute(sql`select coalesce(max(position), 0) + 1 as p from dev_fields`)).rows[0].p);
+  await db.execute(sql`insert into dev_fields (form, section, field, required, rule, message, position) values ('reception', 'Modification', 'Bloc Anomalie du produit', false, ${"Sous les champs du produit : boutons ⛔ Refus (rouge, produit entier ou quantité), ↩ Retour (orange), + Anomalie (jaune) à la place du statut Acceptée / Refus. Bloc « Anomalie » (s'il y a quelque chose) : anomalies détectées en direct (quantité, écart de pesée, T°, DLC, prix bloqué, hausse ≥ 10 %), quantité + unité du refus / retour, Motif (pré-rempli avec l'anomalie détectée) et indication."}, '', ${pos})`);
+  await db.execute(sql`insert into dev_fields (form, section, field, required, rule, message, position) values ('anomaly', 'Fiche', 'Prix à vérifier (facture)', false, ${"Prix « Non indiqué sur le bon » sans prix du Mercurial pour l'unité : bloc « Prix » (note : vérifier la facture) dans la fiche d'anomalie de la fiche de réception, qui passe « En attente » de « Vérifier la facture » (ex-« Vérification facturation »)."}, '', ${pos + 1})`);
+  await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v85', '1') on conflict (key) do nothing`);
+}
+
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");
