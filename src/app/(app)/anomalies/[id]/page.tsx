@@ -15,7 +15,7 @@ import { requireUser } from "@/lib/auth";
 import { getRestaurantName } from "@/lib/settings";
 import { getDict } from "@/lib/i18n/server";
 import { can } from "@/lib/permissions";
-import { fmtDate, fmtDateTime, fmtMoney, num, sentence } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtMoney, fmtNum, num, sentence } from "@/lib/format";
 import { lineDocLabel } from "@/lib/documents";
 import { receptionNos } from "@/lib/server/queries";
 import { Icon } from "@/components/Icon";
@@ -49,6 +49,31 @@ export default async function AnomalySheet({ params }: { params: Promise<{ id: s
   // Photos du BL / de la facture prises à la réception (affichées à côté de la référence du document)
   // Photos du BL / de la facture de la livraison : toutes regroupées sous la référence du document, ouvertes dans l'appli
   const blPhotos = rec ? await db.select({ url: schema.receptionPhotos.url }).from(schema.receptionPhotos).where(and(eq(schema.receptionPhotos.receptionId, rec.id), eq(schema.receptionPhotos.kind, "bl"))) : [];
+  // Produits retournés / refusés sur la fiche de réception : marqués « Retour » / « Refus » dans les produits de la fiche d'anomalie
+  const recLines = rec ? await db.select().from(schema.receptionLines).where(eq(schema.receptionLines.receptionId, rec.id)) : [];
+  const marks: Record<string, { kind: "refus" | "retour"; qty: string }[]> = {};
+  const fieldsOf = new Map<string, { qty: string | null; unit: string | null; price: string | null }>();
+  // (même clé que la fiche : nom sans casse ni espaces en trop)
+  const markKey = (x: string | null | undefined) => (x ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  for (const l of recLines) {
+    const q = (v: string | null, u: string | null) => (v != null ? `${fmtNum(num(v), locale)} ${u ?? ""}`.trim() : "");
+    const list = [
+      ...(l.refuseQty != null || l.refuseUnit || l.decision === "refuse" ? [{ kind: "refus" as const, qty: q(l.refuseQty ?? (l.decision === "refuse" ? l.qtyOrdered ?? l.qtyReceived : null), l.refuseUnit || l.unit) }] : []),
+      ...(l.returnQty != null || l.returnUnit ? [{ kind: "retour" as const, qty: q(l.returnQty, l.returnUnit || l.unit) }] : []),
+    ];
+    if (list.length) marks[markKey(l.productName)] = [...(marks[markKey(l.productName)] ?? []), ...list];
+    // Retour / refus : la quantité, l'unité et le prix du produit dans la fiche d'anomalie sont ceux du retour / refus
+    const rq = l.returnQty ?? l.refuseQty, ru = l.returnQty != null || l.returnUnit ? l.returnUnit : l.refuseUnit;
+    if (rq != null || ru) fieldsOf.set(markKey(l.productName), { qty: rq, unit: ru || l.unit, price: l.unitPrice });
+  }
+  // Produit retourné / refusé : champs repris du retour / refus de la fiche de réception
+  const withReturn = (x: { productId: number | null; name: string; qty: number | null; unit: string; price: number | null }) => {
+    const f = fieldsOf.get(markKey(x.name));
+    const n = (v: number | string | null | undefined) => (v != null && v !== "" ? String(v).replace(".", ",") : "");
+    return f
+      ? { productId: x.productId, name: x.name, qty: n(f.qty != null ? num(f.qty) : x.qty), unit: canonUnit(f.unit ?? x.unit ?? ""), price: n(x.price ?? (f.price != null ? num(f.price) : null)) }
+      : { productId: x.productId, name: x.name, qty: n(x.qty), unit: canonUnit(x.unit ?? ""), price: n(x.price) };
+  };
   // N° de fiche (FA…) : par année de création
   const number = anoNums.get(a.id)?.n ?? a.number ?? null;
   const claimYear = anoNums.get(a.id)?.year;
@@ -250,6 +275,7 @@ export default async function AnomalySheet({ params }: { params: Promise<{ id: s
         <summary className={summary}><span><strong>{s.problemDetail}</strong></span><span className="text-stone-400 transition group-open:rotate-90">▸</span></summary>
         <div className="space-y-4 border-t border-stone-100 bg-stone-50/60 p-4">
       <AnomalySheetForm
+        marks={marks}
         informative={isInformative(a)}
         id={a.id}
         editable={editable}
@@ -263,11 +289,9 @@ export default async function AnomalySheet({ params }: { params: Promise<{ id: s
         missingBlType={t.anomalies.types.missing_bl}
         initial={{
           // Liste vidée à la main : la fiche reste sans produit (pas de produits proposés par défaut)
-          items: (a.items != null ? a.items : itemsDefault).map((x) => {
-            // Unité différente du Mercurial : simplement signalée sur la fiche, le prix enregistré est gardé
-            return { productId: x.productId, name: x.name, qty: x.qty != null ? String(x.qty).replace(".", ",") : "", unit: canonUnit(x.unit ?? ""), price: x.price != null ? String(x.price).replace(".", ",") : "" };
-          }),
-          blocks: (a.blocks ?? []).map((b) => ({ ...((b as { auto?: boolean }).auto ? { auto: true } : {}), kind: (b as { kind?: "refus" | "retour" | null }).kind ?? null, problemType: b.problemType, description: b.description, items: b.items.map((x) => ({ productId: x.productId, name: x.name, qty: x.qty != null ? String(x.qty).replace(".", ",") : "", unit: canonUnit(x.unit ?? ""), price: x.price != null ? String(x.price).replace(".", ",") : "" })) })),
+          // (unité différente du Mercurial : simplement signalée, le prix enregistré est gardé ; produit retourné / refusé : champs du retour)
+          items: (a.items != null ? a.items : itemsDefault).map((x) => withReturn(x)),
+          blocks: (a.blocks ?? []).map((b) => ({ ...((b as { auto?: boolean }).auto ? { auto: true } : {}), kind: (b as { kind?: "refus" | "retour" | null }).kind ?? null, problemType: b.problemType, description: b.description, items: b.items.map((x) => withReturn(x)) })),
           problemType,
           productId,
           productName: a.productName ?? line?.productName ?? "",

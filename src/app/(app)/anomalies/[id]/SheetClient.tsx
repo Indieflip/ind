@@ -24,7 +24,7 @@ interface Values {
   creditAmount: string; claimedAmount: string; stage: string; resolution: string; mode: string; creditNumber: string; creditDate: string; creditKind: string; docDate: string; waitingFor: string;
 }
 
-export function AnomalySheetForm({ id, initial, editable, informative, types, products, assistant = [], showAssistant = true, units = [], supplier, document, missingBlType }: { supplier?: { id: number | null; name: string }; document?: { label: string; href: string | null; photos?: string[] } | null; missingBlType?: string; units?: string[]; id: number; initial: Values; editable: boolean; informative?: boolean; types: string[]; products: { id: number; name: string; unit?: string; price?: number | null }[]; assistant?: { date: string | null; text: string }[]; showAssistant?: boolean }) {
+export function AnomalySheetForm({ id, initial, editable, informative, types, products, assistant = [], showAssistant = true, units = [], supplier, document, missingBlType, marks = {} }: { marks?: Record<string, { kind: "refus" | "retour"; qty: string }[]>; supplier?: { id: number | null; name: string }; document?: { label: string; href: string | null; photos?: string[] } | null; missingBlType?: string; units?: string[]; id: number; initial: Values; editable: boolean; informative?: boolean; types: string[]; products: { id: number; name: string; unit?: string; price?: number | null }[]; assistant?: { date: string | null; text: string }[]; showAssistant?: boolean }) {
   const { t } = useI18n();
   const a = t.anomalies;
   const s = t.sheet;
@@ -175,6 +175,7 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
                   <td>
                     {/* Saisie du produit : suggestions des produits du fournisseur au fil de la frappe */}
                     <ProductCombo value={x.name} products={products} disabled={!editable} placeholder={s.productPlaceholder} onChange={(name, p) => pickProduct(i, name, p)} />
+                    <MarkBadges list={marks[markKey(x.name)]} />
                     {x.productId ? <Link href={`/mercurial/produits/${x.productId}`} className="mt-0.5 block text-[11px] text-brand-700 underline">{s.seeProduct} →</Link> : x.name ? <span className="mt-0.5 block text-[11px] text-amber-700">{s.productNotLinked}</span> : null}
                   </td>
                   <td><input className="input py-1.5 text-right text-sm" inputMode="decimal" value={x.qty} onChange={(e) => setItem(i, { qty: e.target.value })} disabled={!editable} /></td>
@@ -223,7 +224,8 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
                   const setIt = (patch: Partial<Item>) => setBlock(bi, { items: b.items.map((y, j) => (j === i ? { ...y, ...patch } : y)) });
                   return (
                     <tr key={i}>
-                      <td><ProductCombo value={x.name} products={products} disabled={!editable} placeholder={s.productPlaceholder} onChange={(name, p) => setIt({ name, productId: p?.id ?? null, unit: x.unit || canonUnit(p?.unit ?? ""), ...(p && !x.price ? { price: priceStr(products.find((y) => y.id === p.id)) } : {}) })} /></td>
+                      <td><ProductCombo value={x.name} products={products} disabled={!editable} placeholder={s.productPlaceholder} onChange={(name, p) => setIt({ name, productId: p?.id ?? null, unit: x.unit || canonUnit(p?.unit ?? ""), ...(p && !x.price ? { price: priceStr(products.find((y) => y.id === p.id)) } : {}) })} />
+                        <MarkBadges list={marks[markKey(x.name)]} /></td>
                       <td><input className="input py-1.5 text-right text-sm" inputMode="decimal" value={x.qty} disabled={!editable} onChange={(e) => setIt({ qty: e.target.value })} /></td>
                       <td>{editable ? <UnitSelect className="input py-1.5 text-sm" value={canonUnit(x.unit)} units={units} onChange={(u) => setIt({ unit: u })} /> : <span>{x.unit}</span>}</td>
                       <td><MoneyInput className="input py-1.5 text-right text-sm" value={x.price} disabled={!editable} onChange={(e) => setIt({ price: e.target.value })} /></td>
@@ -438,6 +440,24 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
 }
 
 /** Gérer la liste des types de problème : renommer, ajouter, supprimer */
+/** Clé produit (nom sans casse ni espaces en trop) */
+export const markKey = (x: string | null | undefined) => (x ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Produit retourné / refusé sur la fiche de réception : étiquette sous le produit */
+function MarkBadges({ list }: { list?: { kind: "refus" | "retour"; qty: string }[] }) {
+  const { t } = useI18n();
+  if (!list?.length) return null;
+  return (
+    <span className="mt-1 flex flex-wrap gap-1">
+      {list.map((m, i) => (
+        <span key={i} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold text-white ${m.kind === "refus" ? "bg-red-600" : "bg-orange-500"}`}>
+          {m.kind === "refus" ? `⛔ ${t.decision.refuse}` : `↩ ${t.wizard.returnBtn}`}{m.qty ? ` ${m.qty}` : ""}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function TypesManager({ list, onSaved }: { list: string[]; onSaved: (l: string[]) => void }) {
   const { t } = useI18n();
   const s = t.sheet;
