@@ -877,8 +877,6 @@ export const fr = {
     block: "Bloc",
     blockFound: "Constaté",
     blockAdded: "Ajouté",
-    addRefusal: "Ajouter un refus",
-    addReturn: "Ajouter un retour",
     addBlock: "Ajouter un bloc (autre anomalie)",
     docPhoto: "Photo",
     photosTitle: "Photos de la livraison",

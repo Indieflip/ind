@@ -203,9 +203,8 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
       {v.blocks.map((b, bi) => (
         <div key={bi} className="space-y-3 rounded-xl border border-orange-300 bg-orange-50/50 p-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-bold text-stone-700">{b.problemType || (b.kind === "refus" ? t.decision.refuse : b.kind === "retour" ? t.wizard.returnBtn : "—")}</p>
+            <p className="text-sm font-bold text-stone-700">{b.problemType || "—"}</p>
             <span className="flex items-center gap-1">
-              {b.kind && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold text-white ${b.kind === "refus" ? "bg-red-600" : "bg-orange-500"}`}>{b.kind === "refus" ? `⛔ ${t.decision.refuse}` : `↩ ${t.wizard.returnBtn}`}</span>}
               <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">{s.blockAdded}</span>
               {editable && <button type="button" className="btn-ghost p-1 text-stone-400 hover:text-red-600" aria-label={t.common.delete} onClick={() => { setV({ ...v, blocks: v.blocks.filter((_, j) => j !== bi) }); setSaved(false); }}><Icon name="trash" className="h-4 w-4" /></button>}
             </span>
@@ -244,19 +243,10 @@ export function AnomalySheetForm({ id, initial, editable, informative, types, pr
         </div>
       ))}
       {editable && (
-        <div className="grid gap-2 sm:grid-cols-3">
-          <button type="button" className="rounded-lg border border-dashed border-orange-400 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-50"
-            onClick={() => { setV({ ...v, blocks: [...v.blocks, { problemType: "", description: "", items: [{ productId: null, name: "", qty: "", unit: "", price: "" }] }] }); setSaved(false); }}>
-            + {s.addBlock}
-          </button>
-          {/* Refus / Retour à ajouter sur la fiche (ancienne fiche comprise) : un bloc marqué Refus ou Retour */}
-          {(["refus", "retour"] as const).map((k) => (
-            <button key={k} type="button" className={`rounded-lg border border-dashed py-2 text-sm font-semibold ${k === "refus" ? "border-red-400 text-red-700 hover:bg-red-50" : "border-orange-500 text-orange-700 hover:bg-orange-50"}`}
-              onClick={() => { setV({ ...v, blocks: [...v.blocks, { kind: k, problemType: "", description: "", items: [{ productId: null, name: v.items[0]?.name ?? "", qty: "", unit: v.items[0]?.unit ?? "", price: v.items[0]?.price ?? "" }] }] }); setSaved(false); }}>
-              {k === "refus" ? `+ ${s.addRefusal}` : `+ ${s.addReturn}`}
-            </button>
-          ))}
-        </div>
+        <button type="button" className="w-full rounded-lg border border-dashed border-orange-400 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-50"
+          onClick={() => { setV({ ...v, blocks: [...v.blocks, { problemType: "", description: "", items: [{ productId: null, name: "", qty: "", unit: "", price: "" }] }] }); setSaved(false); }}>
+          + {s.addBlock}
+        </button>
       )}
       <div className="grid gap-3 sm:grid-cols-[14rem_1fr]">
         <label>

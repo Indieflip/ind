@@ -15,7 +15,7 @@ import { requireUser } from "@/lib/auth";
 import { getRestaurantName } from "@/lib/settings";
 import { getDict } from "@/lib/i18n/server";
 import { can } from "@/lib/permissions";
-import { fmtDate, fmtDateTime, fmtMoney, fmtNum, num, sentence } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtMoney, num, sentence } from "@/lib/format";
 import { lineDocLabel } from "@/lib/documents";
 import { receptionNos } from "@/lib/server/queries";
 import { Icon } from "@/components/Icon";
@@ -49,16 +49,6 @@ export default async function AnomalySheet({ params }: { params: Promise<{ id: s
   // Photos du BL / de la facture prises à la réception (affichées à côté de la référence du document)
   // Photos du BL / de la facture de la livraison : toutes regroupées sous la référence du document, ouvertes dans l'appli
   const blPhotos = rec ? await db.select({ url: schema.receptionPhotos.url }).from(schema.receptionPhotos).where(and(eq(schema.receptionPhotos.receptionId, rec.id), eq(schema.receptionPhotos.kind, "bl"))) : [];
-  // Refus / Retour saisis sur la fiche de réception pour les produits de cette fiche d'anomalie (repris tels quels, toujours à jour)
-  const recLines = rec ? await db.select().from(schema.receptionLines).where(eq(schema.receptionLines.receptionId, rec.id)) : [];
-  const nkey = (x: string | null | undefined) => (x ?? "").trim().replace(/\s+/g, " ").toLowerCase();
-  const sheetNames = new Set([a.productName, ...(a.items ?? []).map((x) => x.name), ...(a.blocks ?? []).flatMap((b) => b.items.map((x) => x.name))].map(nkey).filter(Boolean));
-  const refusRetour = recLines
-    .filter((l) => l.id === a.lineId || sheetNames.has(nkey(l.productName)))
-    .flatMap((l) => [
-      ...(l.refuseQty != null || l.refuseUnit || l.decision === "refuse" ? [{ kind: "refus" as const, name: l.productName, qty: l.refuseQty ?? (l.decision === "refuse" ? l.qtyOrdered ?? l.qtyReceived : null), unit: l.refuseUnit || l.unit }] : []),
-      ...(l.returnQty != null || l.returnUnit ? [{ kind: "retour" as const, name: l.productName, qty: l.returnQty, unit: l.returnUnit || l.unit }] : []),
-    ]);
   // N° de fiche (FA…) : par année de création
   const number = anoNums.get(a.id)?.n ?? a.number ?? null;
   const claimYear = anoNums.get(a.id)?.year;
@@ -216,17 +206,12 @@ export default async function AnomalySheet({ params }: { params: Promise<{ id: s
             <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-white/80"><Icon name="alert" className="h-4 w-4" /> {s.title} · {fmtNo("anomaly", number)} - {fmtDate(a.createdAt ?? rec?.deliveredAt, locale)}</p>
             {/* Étiquettes des anomalies de la fiche : la principale puis celle de chaque bloc */}
             <p className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              {/* Refus / Retour de la fiche de réception */}
-              {[...new Set(refusRetour.map((x) => x.kind))].map((k) => (
-                <span key={k} className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${k === "refus" ? "bg-white text-red-700" : "bg-orange-400 text-white"}`}>{k === "refus" ? `⛔ ${t.decision.refuse}` : `↩ ${t.wizard.returnBtn}`}</span>
-              ))}
               {[a.type === "missing_bl" ? t.anomalies.origins.bl : problemType || t.anomalies.origins[anomalyOrigin(a)], ...(a.blocks ?? []).map((b) => b.problemType).filter(Boolean)].map((x, i) => (
                 <span key={i} className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{x}</span>
               ))}
             </p>
             {/* Nom du fournisseur sans majuscules, police un peu plus petite ; indications entre parenthèses en plus petit */}
             <h1 className="text-xl font-bold leading-tight sm:text-2xl"><Paren text={sentence(supplier?.name ?? a.supplierName)} /></h1>
-            {refusRetour.length > 0 && <p className="text-sm text-white/90">{refusRetour.map((x) => `${x.kind === "refus" ? t.decision.refuse : t.wizard.returnBtn} : ${x.name}${x.qty != null ? ` — ${fmtNum(num(x.qty), locale)} ${x.unit ?? ""}` : ""}`).join(" · ")}</p>}
             {itemsLabel && problemType !== t.anomalies.types.missing_bl && problemType !== WEIGH_TYPE && <p className="text-sm text-white/90"><Paren text={itemsLabel} /></p>}
             <div className="flex flex-col items-start gap-0.5 pt-1 text-sm">
               {rec && <Link href={`/receptions/${rec.id}`} className="font-medium text-white underline decoration-white/50 hover:decoration-white">{t.receptions.sheetLink} {numbers.get(rec.id) ?? "—"}</Link>}

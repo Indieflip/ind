@@ -1979,13 +1979,6 @@ if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v8
   await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v86', '1') on conflict (key) do nothing`);
 }
 
-// Dev : Refus / Retour sur la fiche d'anomalie, une fois
-if (!(await db.execute(sql`select 1 from app_settings where key = 'dev_fields_v87'`)).rows.length) {
-  const pos = Number((await db.execute(sql`select coalesce(max(position), 0) + 1 as p from dev_fields`)).rows[0].p);
-  await db.execute(sql`insert into dev_fields (form, section, field, required, rule, message, position) values ('anomaly', 'Fiche', 'Refus / Retour', false, ${"En-tête de la fiche d'anomalie : étiquettes ⛔ Refus / ↩ Retour et ligne « Retour : produit — quantité unité » reprises de la fiche de réception (produits de la fiche, toujours à jour, ancienne fiche comprise). Boutons « + Ajouter un refus » / « + Ajouter un retour » à côté de « + Ajouter un bloc » : bloc marqué Refus / Retour avec le produit de la fiche."}, '', ${pos})`);
-  await db.execute(sql`insert into app_settings (key, value) values ('dev_fields_v87', '1') on conflict (key) do nothing`);
-}
-
 // Fruits et légumes : rattacher les produits au fournisseur existant de même nom
 // (« Producteurs réunies » → « PRODUCTEURS REUNIS ») et retirer le doublon devenu vide
 const key = (n) => n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(es|s|e)$/, "")).join(" ");
